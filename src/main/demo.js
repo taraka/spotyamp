@@ -1,0 +1,119 @@
+// An in-memory stand-in for the Spotify Web API, used by --demo and the tests.
+const id = (n) => String(n).padStart(22, '0');
+
+const song = (n, name, artist, seconds) => ({
+  uri: `spotify:track:${id(n)}`, name, artists: [{ name: artist }], duration_ms: seconds * 1000,
+});
+
+const SONGS = [
+  song(1, 'Llama Overdrive', 'The Skinnables', 214),
+  song(2, 'Dial-Up Heart', 'Carrier Tone', 187),
+  song(3, 'Beige Tower Blues', 'Turbo Button', 251),
+  song(4, 'Café del Módem', 'Señal Perdida', 305),
+  song(5, '夜のドライブ', 'ネオン通り', 242),
+  song(6, 'Defrag My Soul', 'Sector Nine', 198),
+  song(7, 'A Remarkably Long Song Title That Needs To Scroll', 'Marquee & The Overflows', 421),
+  song(8, 'Sixteen Colours', 'VGA Palette', 176),
+  song(9, 'Insert Disk Two', 'Floppy Seconds', 233),
+  song(10, 'Screensaver', 'Flying Toasters', 264),
+  song(11, 'Burned at 4x', 'Buffer Underrun', 209),
+  song(12, 'Away Message', 'Door Slam', 192),
+];
+
+export function createDemoFetch() {
+  const playlists = [
+    { id: id(101), name: 'Late Night 1999', owner: { display_name: 'you' }, songs: SONGS, readable: true },
+    { id: id(102), name: 'LAN Party', owner: { display_name: 'you' }, songs: SONGS.slice(5), readable: true },
+    { id: id(103), name: "Someone Else's Mix", owner: { display_name: 'a friend' }, songs: SONGS.slice(0, 6), readable: false },
+  ];
+  const device = {
+    id: 'demo', name: 'Demo Computer', type: 'Computer', is_active: true,
+    is_restricted: false, volume_percent: 70, supports_volume: true,
+  };
+  const s = { list: null, index: 0, playing: false, position: 0, at: Date.now(), shuffle: false, repeat: 'off' };
+
+  const now = () => (s.playing ? s.position + Date.now() - s.at : s.position);
+  const set = (patch) => Object.assign(s, { position: now() }, patch, { at: Date.now() });
+  const step = (by) => {
+    const n = s.list.songs.length;
+    set({ index: (s.index + by + n) % n, position: 0 });
+  };
+  const settle = () => {
+    if (s.list && now() >= s.list.songs[s.index].duration_ms) step(1);
+  };
+  const page = (all, url) => {
+    const limit = Number(url.searchParams.get('limit'));
+    const offset = Number(url.searchParams.get('offset'));
+    return { items: all.slice(offset, offset + limit), total: all.length, next: offset + limit < all.length ? 'more' : null };
+  };
+
+  const calls = [];
+  const fetch = async (href, { method = 'GET', body } = {}) => {
+    const url = new URL(href);
+    const route = `${method} ${url.pathname.replace('/v1', '')}`;
+    const param = (name) => url.searchParams.get(name);
+    const json = body ? JSON.parse(body) : null;
+    calls.push({ route, query: Object.fromEntries(url.searchParams), body: json });
+    const reply = (data, status = 200) =>
+      new Response(data === undefined ? null : JSON.stringify(data), { status });
+    const fail = (status, message) => reply({ error: { status, message } }, status);
+    settle();
+
+    const match = route.match(/^GET \/playlists\/(\w+)(\/items)?$/);
+    if (match) {
+      const list = playlists.find((p) => p.id === match[1]);
+      if (!list) return fail(404, 'Resource not found');
+      if (!match[2]) return reply({ name: list.name });
+      if (!list.readable) return fail(403, 'Forbidden');
+      return reply(page(list.songs.map((item) => ({ item })), url));
+    }
+    switch (route) {
+      case 'GET /me/playlists':
+        return reply(page(playlists.map(({ songs, readable, ...p }) => ({ ...p, items: { total: songs.length } })), url));
+      case 'GET /me/player/devices':
+        return reply({ devices: [device] });
+      case 'GET /me/player':
+        if (!s.list) return reply(undefined, 204);
+        return reply({
+          device, is_playing: s.playing, item: s.list.songs[s.index], progress_ms: now(),
+          shuffle_state: s.shuffle, repeat_state: s.repeat, context: { uri: `spotify:playlist:${s.list.id}` },
+        });
+      case 'GET /me/player/queue':
+        return reply({ currently_playing: s.list?.songs[s.index], queue: s.list?.songs.slice(s.index + 1) ?? [] });
+      case 'PUT /me/player/play':
+        if (json?.context_uri) {
+          const list = playlists.find((p) => json.context_uri.endsWith(p.id));
+          if (!list) return fail(404, 'Context not found');
+          const index = json.offset?.position ?? list.songs.findIndex((t) => t.uri === json.offset?.uri);
+          set({ list, index: Math.max(0, index), position: 0 });
+        }
+        if (!s.list) return fail(404, 'No active device found');
+        set({ playing: true });
+        return reply(undefined, 204);
+      case 'PUT /me/player/volume':
+        device.volume_percent = Number(param('volume_percent'));
+        return reply(undefined, 204);
+      case 'PUT /me/player':
+        return reply(undefined, 204);
+    }
+    if (!s.list) return fail(404, 'No active device found');
+    switch (route) {
+      case 'PUT /me/player/pause': set({ playing: false }); break;
+      case 'PUT /me/player/seek': set({ position: Number(param('position_ms')) }); break;
+      case 'PUT /me/player/shuffle': set({ shuffle: param('state') === 'true' }); break;
+      case 'PUT /me/player/repeat': set({ repeat: param('state') }); break;
+      case 'POST /me/player/next': step(1); break;
+      case 'POST /me/player/previous': step(-1); break;
+      default: return fail(404, `Unknown route ${route}`);
+    }
+    return reply(undefined, 204);
+  };
+  return { fetch, calls, device, playlistIds: playlists.map((p) => p.id) };
+}
+
+export const demoAuth = {
+  loggedIn: true,
+  getAccessToken: async () => 'demo',
+  login: async () => {},
+  logout() {},
+};

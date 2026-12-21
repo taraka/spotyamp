@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>Spotyamp</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<section id="main" class="panel">
+  <header class="titlebar">
+    <button id="menu" class="tb tb-menu" title="Menu"></button>
+    <span class="ridge"></span><canvas id="title" width="60" height="7"></canvas><span class="ridge"></span>
+    <button id="minimise" class="tb tb-min" title="Minimise"></button>
+    <button id="shade" class="tb tb-shade" title="Collapse"></button>
+    <button id="close" class="tb tb-close" title="Exit"></button>
+  </header>
+
+  <div id="lcd" class="inset">
+    <canvas id="status-icon"></canvas>
+    <canvas id="time" title="Click for elapsed / remaining time"></canvas>
+    <canvas id="vis" title="Click to change the visualiser"></canvas>
+  </div>
+  <div class="inset" id="marquee-box"><canvas id="marquee"></canvas></div>
+  <canvas id="info"></canvas>
+
+  <input id="volume" type="range" min="0" max="100" value="100" title="Volume" aria-label="Volume">
+  <button id="devices" class="toggle" title="Choose where Spotify plays"><i class="led"></i><canvas data-text="DEV"></canvas></button>
+  <button id="toggle-playlist" class="toggle" title="Playlist"><i class="led"></i><canvas data-text="PL"></canvas></button>
+  <input id="position" type="range" min="0" max="1000" value="0" title="Seek" aria-label="Seek">
+
+  <button id="previous" class="btn" title="Previous (Z)"><svg viewBox="0 0 11 9"><path d="M1 1h2v7H1zM9 1v7L5 4.5zM5.5 1v7L2 4.5z"/></svg></button>
+  <button id="play" class="btn" title="Play (X)"><svg viewBox="0 0 11 9"><path d="M3 1l5 3.5L3 8z"/></svg></button>
+  <button id="pause" class="btn" title="Pause (C)"><svg viewBox="0 0 11 9"><path d="M2 1h2v7H2zM7 1h2v7H7z"/></svg></button>
+  <button id="stop" class="btn" title="Stop (V)"><svg viewBox="0 0 11 9"><path d="M2 1h7v7H2z"/></svg></button>
+  <button id="next" class="btn" title="Next (B)"><svg viewBox="0 0 11 9"><path d="M8 1h2v7H8zM2 1v7l4-3.5zM5.5 1v7L9 4.5z"/></svg></button>
+  <button id="eject" class="btn" title="Open playlist (L)"><svg viewBox="0 0 11 9"><path d="M5.5 1L10 5H1zM1 6h9v2H1z"/></svg></button>
+  <button id="shuffle" class="toggle" title="Shuffle (S)"><i class="led"></i><canvas data-text="SHUFFLE"></canvas></button>
+  <button id="repeat" class="toggle" title="Repeat (R)"><i class="led"></i><canvas data-text="REP"></canvas></button>
+</section>
+
+<section id="playlist" class="panel">
+  <header class="titlebar">
+    <span class="ridge"></span><canvas id="playlist-title" width="60" height="7"></canvas><span class="ridge"></span>
+    <button id="close-playlist" class="tb tb-close" title="Hide playlist"></button>
+  </header>
+  <div id="playlist-body">
+    <ol id="tracks" tabindex="0" aria-label="Tracks"></ol>
+    <form id="find" hidden><input id="find-text" placeholder="Jump to track..." spellcheck="false" aria-label="Jump to track"></form>
+
+    <div id="open-dialog" class="dialog" hidden>
+      <form id="open-form">
+        <input id="open-link" placeholder="Paste a Spotify playlist link" spellcheck="false" aria-label="Playlist link">
+        <button class="text">Open</button>
+      </form>
+      <ul id="playlists"></ul>
+    </div>
+
+    <form id="setup" class="dialog" hidden>
+      <h1>Connect to Spotify</h1>
+      <p>Needs Spotify Premium and the Spotify app.</p>
+      <ol>
+        <li><button type="button" class="link" id="dashboard">Open the Spotify dashboard</button> and create an app with <b>Web API</b> ticked.</li>
+        <li>Set its redirect URI to <button type="button" class="link" id="copy-uri" title="Copy"></button></li>
+        <li>Paste its Client ID here:</li>
+      </ol>
+      <input id="client-id" spellcheck="false" maxlength="40" aria-label="Client ID">
+      <button class="text" id="sign-in">Sign in</button>
+      <p id="setup-message" role="alert"></p>
+    </form>
+  </div>
+  <footer>
+    <button id="open" class="text" title="Open playlist (L)">Open</button>
+    <button id="jump" class="text" title="Jump to track (J)">Jump</button>
+    <div class="inset"><canvas id="summary"></canvas></div>
+    <div id="grip" title="Drag to resize"></div>
+  </footer>
+</section>
+</body>
+</html>
