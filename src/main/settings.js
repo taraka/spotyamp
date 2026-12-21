@@ -4,6 +4,7 @@ import path from 'node:path';
 const DEFAULTS = {
   clientId: '', scale: 2, alwaysOnTop: false, playlistOpen: true, playlistHeight: 232,
   showRemaining: false, visualiser: 'bars', lastPlaylist: null, windowPosition: null,
+  builtInPlayer: false, scope: '',
 };
 
 // JSON settings. The refresh token is only written to disk encrypted by the OS
@@ -32,6 +33,9 @@ export class Settings {
 
   get clientId() { return this.get('clientId'); }
   set clientId(value) { this.set('clientId', value); }
+
+  get scope() { return this.get('scope'); }
+  set scope(value) { this.set('scope', value); }
 
   get refreshToken() {
     if (this.#token === undefined) {

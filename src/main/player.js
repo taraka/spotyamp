@@ -22,11 +22,12 @@ export class Player extends EventEmitter {
   #running = false;
   state = { ...IDLE, updatedAt: 0 };
 
-  constructor({ client, hostname, launchSpotify, launchTimeout = LAUNCH_TIMEOUT_MS }) {
+  constructor({ client, hostname, launchSpotify, builtIn = null, launchTimeout = LAUNCH_TIMEOUT_MS }) {
     super();
     this.client = client;
     this.hostname = hostname;
     this.launchSpotify = launchSpotify;
+    this.builtIn = builtIn;
     this.launchTimeout = launchTimeout;
     this.preferredDeviceId = null;
   }
@@ -121,6 +122,13 @@ export class Player extends EventEmitter {
   }
 
   async #ensureDevice() {
+    // A device the user picked by hand wins over the built-in player.
+    if (this.builtIn?.enabled && !this.preferredDeviceId) {
+      if (!this.builtIn.deviceId && !this.builtIn.failure) this.emit('status', 'Starting built-in player...');
+      try {
+        return { id: await this.builtIn.start(), fresh: true };
+      } catch { /* it reports its own failure; use the Spotify app instead */ }
+    }
     const found = this.#pickDevice(await this.devices());
     if (found) return { id: found.id, fresh: false };
     this.emit('status', 'Starting Spotify...');
@@ -205,7 +213,7 @@ export class Player extends EventEmitter {
   }
 
   async transfer(deviceId) {
-    this.preferredDeviceId = deviceId;
+    this.preferredDeviceId = deviceId === this.builtIn?.deviceId ? null : deviceId;
     await this.#command({}, () => this.client.request('PUT', '/me/player', {
       body: { device_ids: [deviceId], play: this.state.playing },
     }));

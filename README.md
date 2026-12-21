@@ -28,6 +28,23 @@ The first start walks you through connecting your account:
 2. Set its redirect URI to `http://127.0.0.1:43857/callback`.
 3. Paste its Client ID into Spotyamp and sign in. There is no client secret to enter.
 
+## Built-in player (experimental)
+
+Plays inside Spotyamp, so the Spotify app doesn't have to be open. Spotify
+doesn't officially support this in Electron, so it may not work. It uses the
+[castlabs build of Electron](https://github.com/castlabs/electron-releases),
+which has to be signed before Spotify will serve it music:
+
+1. Install Python 3.7 or later, then `python3 -m pip install castlabs-evs`
+   (on Windows, `py -3` instead of `python3`).
+2. Create a free castlabs account: `python3 -m castlabs_evs.account signup`.
+3. Run `npm run vmp-sign`. Repeat this after reinstalling `node_modules`.
+4. Run `npm start` and tick **DEV > Built-in player (experimental)**. If you
+   signed in with an earlier version, sign out and in again first.
+
+If it fails, the reason is shown in the title display and the DEV menu, and
+Spotyamp goes back to using the Spotify app. `npm start` prints more detail.
+
 ## Build installers
 
 ```sh
@@ -36,8 +53,11 @@ npm run dist:mac   # dist/*.dmg, on a Mac
 ```
 
 The *Build* GitHub Action does both and attaches the installers to the run. They
-aren't signed with a paid certificate, so Windows SmartScreen and macOS
+aren't code-signed with a paid certificate, so Windows SmartScreen and macOS
 Gatekeeper will warn on first launch.
+
+For installers with a working built-in player, set `VMP_SIGN=1` when building, on
+a machine that is logged in to castlabs as above.
 
 ## Keys
 
@@ -61,7 +81,8 @@ sizes, always-on-top and sign-out are in the menu at the top left.
 ## Code
 
 `src/main` holds the Electron main process: `auth.js` (PKCE sign-in),
-`spotify.js` (Web API), `player.js` (playback state and commands) and `demo.js`
+`spotify.js` (Web API), `player.js` (playback state and commands),
+`builtin.js` (the experimental built-in player) and `demo.js`
 (fake API, also used by the tests). `src/renderer` holds the interface. Run the
 tests with `npm test`.
 

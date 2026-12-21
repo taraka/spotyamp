@@ -8,6 +8,10 @@ const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
 const SCOPES = [
+  // Required by the built-in player.
+  'streaming',
+  'user-read-email',
+  'user-read-private',
   'playlist-read-private',
   'playlist-read-collaborative',
   'user-read-playback-state',
@@ -20,7 +24,7 @@ export class Auth {
   #refreshing = null;
   #cancelLogin = null;
 
-  // `store` provides clientId and refreshToken as plain read/write properties.
+  // `store` provides clientId, refreshToken and scope as plain read/write properties.
   constructor({ store, openExternal, fetch = globalThis.fetch }) {
     this.store = store;
     this.openExternal = openExternal;
@@ -29,6 +33,11 @@ export class Auth {
 
   get loggedIn() {
     return Boolean(this.store.clientId && this.store.refreshToken);
+  }
+
+  // False for sign-ins from before the built-in player existed.
+  get canStream() {
+    return this.loggedIn && (this.store.scope ?? '').split(' ').includes('streaming');
   }
 
   async login(clientId) {
@@ -96,6 +105,7 @@ export class Auth {
       token: tokens.access_token,
       expiresAt: Date.now() + tokens.expires_in * 1000,
     };
+    if (tokens.scope) this.store.scope = tokens.scope;
     if (tokens.refresh_token) this.store.refreshToken = tokens.refresh_token;
   }
 

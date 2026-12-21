@@ -114,6 +114,29 @@ test('launches Spotify when there is no device, but never picks a speaker', asyn
   assert.ok(!api.calls.some((c) => c.route === 'PUT /me/player/play'));
 });
 
+test('the built-in player is used first, and falls back when it fails', async () => {
+  const builtIn = { enabled: true, deviceId: null, failure: null, start: async () => 'builtin-id' };
+  const { api, client, player } = setup({ builtIn });
+  const playlist = await client.loadPlaylist(api.playlistIds[0]);
+  const target = () => api.calls.findLast((c) => c.route === 'PUT /me/player/play').query.device_id;
+  await player.playPlaylist(playlist);
+  assert.equal(target(), 'builtin-id');
+  await player.transfer('demo'); // an explicit choice wins
+  await player.playPlaylist(playlist);
+  assert.equal(target(), 'demo');
+  player.preferredDeviceId = null;
+  builtIn.start = async () => { throw new Error('no DRM'); };
+  await player.playPlaylist(playlist);
+  assert.equal(target(), 'demo');
+});
+
+test('streaming needs the scope to have been granted', () => {
+  const auth = new Auth({ store: { clientId: 'c', refreshToken: 'r' } });
+  assert.equal(auth.canStream, false);
+  auth.store.scope = 'user-read-email streaming';
+  assert.equal(auth.canStream, true);
+});
+
 test('refreshes once on 401 and waits out short rate limits', async () => {
   const replies = [json({}, 401), json({}, 429, { 'retry-after': '1' }), json({ ok: true })];
   const forced = [];

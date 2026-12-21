@@ -2,6 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, clipboard, ipcMain, Menu, safeStorage, screen, shell } from 'electron';
 import { Auth, REDIRECT_URI } from './auth.js';
+import { BuiltInPlayer } from './builtin.js';
 import { createDemoFetch, demoAuth } from './demo.js';
 import { Player } from './player.js';
 import { Settings } from './settings.js';
@@ -19,6 +20,7 @@ let settings;
 let auth;
 let client;
 let player;
+let builtIn = null;
 let contentHeight = 116;
 
 const send = (channel, data) => {
@@ -73,17 +75,45 @@ function createWindow() {
     const [x, y] = win.getPosition();
     settings.set('windowPosition', { x, y });
   });
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => {
+    win = null;
+    // The built-in player's hidden window would otherwise keep the app alive.
+    app.quit();
+  });
   win.loadFile(path.join(import.meta.dirname, '../renderer/index.html'));
 }
 
 const signOut = () => {
   auth.logout();
   player.stopPolling();
+  builtIn?.setEnabled(false);
   send('signed-out');
 };
 
+function setBuiltIn(enabled) {
+  settings.set('builtInPlayer', enabled);
+  player.preferredDeviceId = null;
+  builtIn.setEnabled(enabled);
+}
+
 async function deviceMenu() {
+  const items = await connectDevices();
+  if (!builtIn) return items;
+  return [
+    {
+      label: 'Built-in player (experimental)',
+      type: 'checkbox',
+      checked: builtIn.enabled,
+      click: ({ checked }) => setBuiltIn(checked),
+    },
+    // Unticking and ticking the option tries again.
+    ...(builtIn.failure ? [{ label: builtIn.failure, enabled: false }] : []),
+    { type: 'separator' },
+    ...items,
+  ];
+}
+
+async function connectDevices() {
   let devices = [];
   let note = 'No devices - open Spotify first';
   try {
@@ -144,6 +174,7 @@ const handlers = {
     if (!/^[0-9a-f]{32}$/i.test(id)) throw new Error('A Client ID is 32 letters and digits');
     await auth.login(id);
     player.start();
+    builtIn?.setEnabled(settings.get('builtInPlayer'));
     win?.show();
   },
   openDashboard: () => shell.openExternal(DASHBOARD_URL),
@@ -216,8 +247,10 @@ if (!app.requestSingleInstanceLock()) {
     const openExternal = (url) => shell.openExternal(url);
     auth = demo ? demoAuth : new Auth({ store: settings, openExternal });
     client = new SpotifyClient({ auth, fetch: demo ? createDemoFetch().fetch : undefined });
+    if (!demo) builtIn = new BuiltInPlayer({ auth, onStatus: (text) => send('status', text) });
     player = new Player({
       client,
+      builtIn,
       hostname: os.hostname(),
       launchSpotify: () => shell.openExternal('spotify:').catch(() => {
         throw new Error('The Spotify app is not installed');
@@ -230,6 +263,9 @@ if (!app.requestSingleInstanceLock()) {
       else signOut();
     });
     createWindow();
-    if (auth.loggedIn) player.start();
+    if (auth.loggedIn) {
+      player.start();
+      builtIn?.setEnabled(settings.get('builtInPlayer'));
+    }
   });
 }

@@ -12,7 +12,8 @@
     "test": "node --test test/*.test.js",
     "dist": "electron-builder --publish never",
     "dist:win": "electron-builder --win --publish never",
-    "dist:mac": "electron-builder --mac --publish never"
+    "dist:mac": "electron-builder --mac --publish never",
+    "vmp-sign": "node scripts/vmp-sign.cjs"
   },
   "build": {
     "appId": "io.github.taraka.spotyamp",
@@ -43,10 +44,15 @@
           ]
         }
       ]
+    },
+    "afterPack": "scripts/after-pack.cjs",
+    "afterSign": "scripts/after-sign.cjs",
+    "electronDownload": {
+      "mirror": "https://github.com/castlabs/electron-releases/releases/download/"
     }
   },
   "devDependencies": {
-    "electron": "^45.8.2",
+    "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
     "electron-builder": "^26.18.0"
   }
 }
