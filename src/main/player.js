@@ -7,6 +7,7 @@ const POLL_IDLE_MS = 10_000;
 const POLL_AFTER_COMMAND_MS = 600;
 const LAUNCH_TIMEOUT_MS = 30_000;
 const LAUNCH_POLL_MS = 1500;
+const RETRY_WINDOW_MS = 60_000;
 
 const IDLE = {
   playing: false, track: null, position: 0, volume: null,
@@ -20,6 +21,7 @@ export class Player extends EventEmitter {
   #timer = null;
   #epoch = 0; // bumped by commands so that older polls can't overwrite them
   #running = false;
+  #lastStart = null; // { id, body, at } of the last playback request
   state = { ...IDLE, updatedAt: 0 };
 
   constructor({ client, hostname, launchSpotify, builtIn = null, launchTimeout = LAUNCH_TIMEOUT_MS }) {
@@ -144,6 +146,7 @@ export class Player extends EventEmitter {
 
   async #startPlayback(body) {
     const { id, fresh } = await this.#ensureDevice();
+    this.#lastStart = { id, body, at: Date.now() };
     // A device that has only just appeared can reject the first few requests.
     for (let attempt = fresh ? 3 : 0; ; attempt--) {
       try {
@@ -153,6 +156,15 @@ export class Player extends EventEmitter {
         await sleep(1000);
       }
     }
+  }
+
+  // Call when a device turns out not to work: anything just started on it is
+  // started again on the next best one.
+  async deviceFailed(deviceId) {
+    const last = this.#lastStart;
+    if (!deviceId || last?.id !== deviceId || Date.now() - last.at > RETRY_WINDOW_MS) return;
+    this.#lastStart = null;
+    await this.#command({}, () => this.#startPlayback(last.body));
   }
 
   // Omit `track` to let Spotify choose the starting point.

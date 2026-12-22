@@ -130,6 +130,32 @@ test('the built-in player is used first, and falls back when it fails', async ()
   assert.equal(target(), 'demo');
 });
 
+test('music started on a device that then fails carries on elsewhere', async () => {
+  const builtIn = { enabled: true, deviceId: 'builtin-id', failure: null, start: async () => 'builtin-id' };
+  const { api, client, player } = setup({ builtIn });
+  const playlist = await client.loadPlaylist(api.playlistIds[0]);
+  const starts = () => api.calls.filter((c) => c.route === 'PUT /me/player/play');
+  await player.playPlaylist(playlist, playlist.tracks[3]);
+  builtIn.start = async () => { throw new Error('licence refused'); };
+  await player.deviceFailed('builtin-id');
+  const [first, second] = starts();
+  assert.deepEqual([first.query.device_id, second.query.device_id], ['builtin-id', 'demo']);
+  assert.deepEqual(second.body, first.body);
+  await player.deviceFailed('builtin-id');
+  await player.deviceFailed(null);
+  assert.equal(starts().length, 2, 'only once');
+});
+
+test('settings keep up with new defaults, but respect choices', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'spotyamp-')), 'settings.json');
+  const settings = new Settings(file, {});
+  settings.set('scale', 3);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { scale: 3 });
+  assert.equal(settings.get('preferBuiltIn'), true);
+  settings.set('preferBuiltIn', false);
+  assert.equal(new Settings(file, {}).get('preferBuiltIn'), false);
+});
+
 test('streaming needs the scope to have been granted', () => {
   const auth = new Auth({ store: { clientId: 'c', refreshToken: 'r' } });
   assert.equal(auth.canStream, false);

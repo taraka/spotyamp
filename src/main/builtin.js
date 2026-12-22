@@ -1,4 +1,4 @@
-// Experimental built-in playback: runs Spotify's Web Playback SDK in a hidden
+// Built-in playback: runs Spotify's Web Playback SDK in a hidden
 // window, which makes Spotyamp a Spotify Connect device of its own. Needs the
 // Widevine module, which the castlabs Electron build downloads on first use.
 import http from 'node:http';
@@ -43,9 +43,11 @@ export class BuiltInPlayer {
   deviceId = null;
   failure = null;
 
-  constructor({ auth, onStatus }) {
+  // `onFailure` gets the ID of the device that was lost, if it had started.
+  constructor({ auth, onStatus, onFailure = () => {} }) {
     this.auth = auth;
     this.onStatus = onStatus;
+    this.onFailure = onFailure;
     ipcMain.handle('builtin:token', (event) => {
       this.#checkSender(event);
       return auth.getAccessToken();
@@ -110,7 +112,7 @@ export class BuiltInPlayer {
     const playerSession = session.fromPartition(PARTITION);
     playerSession.webRequest.onCompleted({ urls: ['https://*/*widevine-license*'] }, ({ statusCode }) => {
       if (statusCode >= 400) {
-        this.#fail(`Spotify refused the DRM licence (${statusCode}) - is this build VMP-signed?`);
+        this.#fail(`Spotify refused the DRM licence (${statusCode}) - see "Built-in player" in the README`);
       }
     });
     this.#window = new BrowserWindow({
@@ -154,7 +156,9 @@ export class BuiltInPlayer {
     console.log(this.failure);
     this.onStatus(this.failure);
     const error = new Error(this.failure);
+    const lost = this.deviceId;
     this.#shutDown(error);
+    this.onFailure(lost);
     return error;
   }
 
