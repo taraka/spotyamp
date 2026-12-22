@@ -30,16 +30,29 @@ export function createDemoFetch() {
     id: 'demo', name: 'Demo Computer', type: 'Computer', is_active: true,
     is_restricted: false, volume_percent: 70, supports_volume: true,
   };
-  const s = { list: null, index: 0, playing: false, position: 0, at: Date.now(), shuffle: false, repeat: 'off' };
+  const albums = [
+    { id: id(201), name: 'It Really Whips', artists: [{ name: 'The Skinnables' }], songs: SONGS.slice(0, 4) },
+    { id: id(202), name: 'Baud Rate', artists: [{ name: 'Carrier Tone' }], songs: SONGS.slice(1, 9) },
+  ];
+  const albumEntry = ({ songs, ...album }) => ({ ...album, total_tracks: songs.length });
+  const playlistEntry = ({ songs, readable, ...p }) => ({ ...p, items: { total: songs.length } });
+  // `extra` is a queued track that is interrupting the list.
+  const s = { extra: null, queue: [], list: null, index: 0, playing: false, position: 0, at: Date.now(), shuffle: false, repeat: 'off' };
 
   const now = () => (s.playing ? s.position + Date.now() - s.at : s.position);
   const set = (patch) => Object.assign(s, { position: now() }, patch, { at: Date.now() });
+  const playingNow = () => s.extra ?? s.list?.songs[s.index];
   const step = (by) => {
+    set({ extra: by > 0 ? s.queue.shift() ?? null : null });
+    if (s.extra) {
+      set({ position: 0 });
+      return;
+    }
     const n = s.list.songs.length;
     set({ index: (s.index + by + n) % n, position: 0 });
   };
   const settle = () => {
-    if (s.list && now() >= s.list.songs[s.index].duration_ms) step(1);
+    if (s.list && now() >= playingNow().duration_ms) step(1);
   };
   const page = (all, url) => {
     const limit = Number(url.searchParams.get('limit'));
@@ -67,25 +80,44 @@ export function createDemoFetch() {
       if (!list.readable) return fail(403, 'Forbidden');
       return reply(page(list.songs.map((item) => ({ item })), url));
     }
+    const albumMatch = route.match(/^GET \/albums\/(\w+)\/tracks$/);
+    if (albumMatch) return reply(page(albums.find((a) => a.id === albumMatch[1]).songs, url));
     switch (route) {
       case 'GET /me/playlists':
-        return reply(page(playlists.map(({ songs, readable, ...p }) => ({ ...p, items: { total: songs.length } })), url));
+        return reply(page(playlists.map(playlistEntry), url));
+      case 'GET /me/tracks':
+        return reply(page([...SONGS].reverse().map((track) => ({ track })), url));
+      case 'GET /me/albums':
+        return reply(page(albums.map((album) => ({ album: albumEntry(album) })), url));
+      case 'GET /search': {
+        const wanted = param('q').toLowerCase();
+        const hits = (all) => all.filter((x) => `${x.name} ${x.artists?.[0].name}`.toLowerCase().includes(wanted));
+        return reply({
+          tracks: { items: hits(SONGS).slice(0, 10) },
+          albums: { items: hits(albums).map(albumEntry) },
+          playlists: { items: [null, ...hits(playlists).map(playlistEntry)] },
+        });
+      }
       case 'GET /me/player/devices':
         return reply({ devices: [device] });
       case 'GET /me/player':
         if (!s.list) return reply(undefined, 204);
         return reply({
-          device, is_playing: s.playing, item: s.list.songs[s.index], progress_ms: now(),
-          shuffle_state: s.shuffle, repeat_state: s.repeat, context: { uri: `spotify:playlist:${s.list.id}` },
+          device, is_playing: s.playing, item: playingNow(), progress_ms: now(),
+          shuffle_state: s.shuffle, repeat_state: s.repeat, context: s.list.uri ? { uri: s.list.uri } : null,
         });
       case 'GET /me/player/queue':
-        return reply({ currently_playing: s.list?.songs[s.index], queue: s.list?.songs.slice(s.index + 1) ?? [] });
+        return reply({ currently_playing: playingNow(), queue: s.list?.songs.slice(s.index + 1) ?? [] });
       case 'PUT /me/player/play':
         if (json?.context_uri) {
-          const list = playlists.find((p) => json.context_uri.endsWith(p.id));
+          const found = [...playlists, ...albums].find((p) => json.context_uri.endsWith(p.id));
+          const list = found && { ...found, uri: json.context_uri };
           if (!list) return fail(404, 'Context not found');
           const index = json.offset?.position ?? list.songs.findIndex((t) => t.uri === json.offset?.uri);
-          set({ list, index: Math.max(0, index), position: 0 });
+          set({ list, extra: null, index: Math.max(0, index), position: 0 });
+        } else if (json?.uris) {
+          const songs = json.uris.map((uri) => SONGS.find((t) => t.uri === uri));
+          set({ list: { songs, uri: null }, extra: null, index: 0, position: 0 });
         }
         if (!s.list) return fail(404, 'No active device found');
         set({ playing: true });
@@ -102,6 +134,7 @@ export function createDemoFetch() {
       case 'PUT /me/player/seek': set({ position: Number(param('position_ms')) }); break;
       case 'PUT /me/player/shuffle': set({ shuffle: param('state') === 'true' }); break;
       case 'PUT /me/player/repeat': set({ repeat: param('state') }); break;
+      case 'POST /me/player/queue': s.queue.push(SONGS.find((t) => t.uri === param('uri'))); break;
       case 'POST /me/player/next': step(1); break;
       case 'POST /me/player/previous': step(-1); break;
       default: return fail(404, `Unknown route ${route}`);
@@ -113,6 +146,7 @@ export function createDemoFetch() {
 
 export const demoAuth = {
   loggedIn: true,
+  canReadLibrary: true,
   getAccessToken: async () => 'demo',
   login: async () => {},
   logout() {},

@@ -1,93 +1,51 @@
 import os from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, clipboard, ipcMain, Menu, safeStorage, screen, shell } from 'electron';
+import { app, clipboard, ipcMain, Menu, safeStorage, shell } from 'electron';
 import { Auth, REDIRECT_URI } from './auth.js';
 import { BuiltInPlayer } from './builtin.js';
+import { Deck } from './deck.js';
 import { createDemoFetch, demoAuth } from './demo.js';
 import { Player } from './player.js';
 import { Settings } from './settings.js';
 import { parsePlaylistId, SpotifyClient } from './spotify.js';
+import { WindowManager } from './windows.js';
 
-const WIDTH = 275;
 const DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
-const RENDERER_SETTINGS = ['playlistOpen', 'playlistHeight', 'showRemaining', 'visualiser', 'lastPlaylist'];
+const RENDERER_SETTINGS = ['showRemaining', 'visualiser'];
+const MAIN_HEIGHT = 116;
+const SHADE_HEIGHT = 14;
+const REPEAT_ORDER = ['off', 'context', 'track'];
 const demo = process.argv.includes('--demo');
 
 if (demo) app.setPath('userData', path.join(app.getPath('temp'), 'spotyamp-demo'));
 
-let win;
+let windows;
 let settings;
 let auth;
 let client;
 let player;
+let deck;
 let builtIn = null;
-let contentHeight = 116;
 
-const send = (channel, data) => {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, data);
-};
+const showStatus = (text) => windows.send('main', 'status', text);
 
-function resizeWindow() {
-  const scale = settings.get('scale');
-  const [width, height] = [WIDTH * scale, contentHeight * scale].map(Math.round);
-  win.webContents.setZoomFactor(scale);
-  // Some platforms ignore setContentSize on a non-resizable window.
-  win.setResizable(true);
-  win.setContentSize(width, height);
-  win.setResizable(false);
+// The sign-in form lives in the playlist window.
+function askToSignIn() {
+  deck.clear();
+  windows.open('playlist', { focus: true });
+  windows.broadcast('signed-in', false);
 }
 
-function savedPosition() {
-  const p = settings.get('windowPosition');
-  if (!p) return {};
-  // Drop positions on a monitor that is no longer connected.
-  const visible = screen.getAllDisplays().some(({ workArea: a }) =>
-    p.x >= a.x - 50 && p.x < a.x + a.width - 50 && p.y >= a.y && p.y < a.y + a.height - 20);
-  return visible ? p : {};
-}
-
-function createWindow() {
-  const scale = settings.get('scale');
-  win = new BrowserWindow({
-    ...savedPosition(),
-    width: WIDTH * scale,
-    height: contentHeight * scale,
-    useContentSize: true,
-    frame: false,
-    resizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    roundedCorners: false,
-    show: false,
-    backgroundColor: '#1d1d2e',
-    title: 'Spotyamp',
-    alwaysOnTop: settings.get('alwaysOnTop'),
-    webPreferences: {
-      preload: path.join(import.meta.dirname, 'preload.cjs'),
-      sandbox: true,
-      // Keep the clock and marquee running behind other windows.
-      backgroundThrottling: false,
-    },
-  });
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
-  win.on('close', () => {
-    const [x, y] = win.getPosition();
-    settings.set('windowPosition', { x, y });
-  });
-  win.on('closed', () => {
-    win = null;
-    // The built-in player's hidden window would otherwise keep the app alive.
-    app.quit();
-  });
-  win.loadFile(path.join(import.meta.dirname, '../renderer/index.html'));
+function showOpenDialog() {
+  windows.open('playlist', { focus: true });
+  if (auth.loggedIn) windows.send('playlist', 'open-dialog');
 }
 
 const signOut = () => {
   auth.logout();
   player.stopPolling();
   builtIn?.setEnabled(false);
-  send('signed-out');
+  askToSignIn();
 };
 
 function setBuiltIn(enabled) {
@@ -126,7 +84,7 @@ async function connectDevices() {
     label: `${d.name} (${d.type})`,
     type: 'checkbox',
     checked: d.is_active,
-    click: () => player.transfer(d.id).catch((err) => send('status', err.message)),
+    click: () => player.transfer(d.id).catch((err) => showStatus(err.message)),
   }));
 }
 
@@ -134,7 +92,7 @@ function mainMenu() {
   const { track } = player.state;
   const signedIn = auth.loggedIn;
   return [
-    { label: 'Open playlist...', enabled: signedIn, click: () => send('open-dialog') },
+    { label: 'Open playlist...', enabled: signedIn, click: showOpenDialog },
     { label: 'Show track in Spotify', enabled: Boolean(track?.uri), click: () => shell.openExternal(track.uri) },
     { type: 'separator' },
     {
@@ -143,14 +101,14 @@ function mainMenu() {
         label: `${scale * 100}%`,
         type: 'radio',
         checked: settings.get('scale') === scale,
-        click: () => { settings.set('scale', scale); resizeWindow(); },
+        click: () => windows.setScale(scale),
       })),
     },
     {
       label: 'Always on top',
       type: 'checkbox',
       checked: settings.get('alwaysOnTop'),
-      click: ({ checked }) => { settings.set('alwaysOnTop', checked); win.setAlwaysOnTop(checked); },
+      click: ({ checked }) => windows.setAlwaysOnTop(checked),
     },
     { type: 'separator' },
     { label: 'Sign out of Spotify', enabled: signedIn && !demo, click: signOut },
@@ -158,75 +116,121 @@ function mainMenu() {
   ];
 }
 
+async function openList(open) {
+  windows.open('playlist');
+  await open();
+}
+
+// Everything the pages can ask for. `from` is the window that is asking.
 const handlers = {
   init: () => ({
     loggedIn: auth.loggedIn,
     clientId: settings.clientId,
     redirectUri: REDIRECT_URI,
     state: player.state,
+    cursor: deck.cursor,
+    list: deck.list,
+    openWindows: windows.openIds,
     settings: Object.fromEntries(RENDERER_SETTINGS.map((key) => [key, settings.get(key)])),
   }),
-  saveSetting: (key, value) => {
+  ready: (from) => windows.ready(from),
+  saveSetting: (_from, key, value) => {
     if (RENDERER_SETTINGS.includes(key)) settings.set(key, value);
   },
-  login: async (clientId) => {
+
+  // Account
+  login: async (_from, clientId) => {
     const id = String(clientId).trim();
     if (!/^[0-9a-f]{32}$/i.test(id)) throw new Error('A Client ID is 32 letters and digits');
     await auth.login(id);
     player.start();
     builtIn?.setEnabled(settings.get('builtInPlayer'));
-    win?.show();
+    windows.broadcast('signed-in', true);
+    showOpenDialog();
   },
   openDashboard: () => shell.openExternal(DASHBOARD_URL),
   copyRedirectUri: () => clipboard.writeText(REDIRECT_URI),
 
-  listPlaylists: () => client.listPlaylists(),
-  loadPlaylist: (input, name) => {
+  // Track list
+  openPlaylist: (_from, input, name) => {
     const id = parsePlaylistId(input);
     if (!id) throw new Error('That is not a Spotify playlist link');
-    return client.loadPlaylist(id, {
-      name,
-      onProgress: (done, total) => {
-        if (total > done) send('status', `Loading ${done}/${total}`);
-      },
+    return openList(async () => {
+      await deck.openPlaylist(id, name);
+      settings.set('lastPlaylist', { id, name: deck.list?.name });
     });
   },
-  queue: () => player.queue(),
+  openAlbum: (_from, id, name) => openList(() => deck.openAlbum(id, name)),
+  openTracks: (_from, name, tracks, index) => openList(() => deck.openTracks(name, tracks, index)),
+  playAt: (_from, index) => deck.playAt(index),
+  select: (_from, index) => { deck.selected = index; },
+  enqueue: (_from, track) => deck.enqueue(track),
+  showOpenDialog,
+  showFind: () => {
+    if (!deck.list) return;
+    windows.open('playlist', { focus: true });
+    windows.send('playlist', 'find');
+  },
 
-  playPlaylist: (playlist, track) => player.playPlaylist(playlist, track),
-  play: () => player.play(),
+  // Media library
+  listPlaylists: () => client.listPlaylists(),
+  library: async (_from, section, offset = 0, query = '') => {
+    if (section === 'playlists') {
+      const items = await client.listPlaylists();
+      return { items, next: null, total: items.length };
+    }
+    if (section === 'search') {
+      const items = await client.search(query);
+      return { items, next: null, total: items.length };
+    }
+    if (!auth.canReadLibrary) throw new Error('Sign out and in again to let Spotyamp read your library.');
+    return section === 'albums' ? client.savedAlbums(offset) : client.likedTracks(offset);
+  },
+
+  // Playback
+  play: async () => {
+    if (!await deck.play()) showOpenDialog();
+  },
   pause: () => player.pause(),
   stop: () => player.stop(),
   next: () => player.next(),
   previous: () => player.previous(),
-  seek: (ms) => player.seek(ms),
-  setVolume: (percent) => player.setVolume(percent),
-  setShuffle: (on) => player.setShuffle(on),
-  setRepeat: (mode) => player.setRepeat(mode),
+  seek: (_from, ms) => player.seek(ms),
+  seekBy: async (_from, ms) => {
+    const { track } = player.state;
+    if (track) await player.seek(Math.min(player.position + ms, track.duration));
+  },
+  setVolume: (_from, percent) => player.setVolume(percent),
+  toggleShuffle: () => player.setShuffle(!player.state.shuffle),
+  cycleRepeat: () => player.setRepeat(
+    REPEAT_ORDER[(REPEAT_ORDER.indexOf(player.state.repeat) + 1) % REPEAT_ORDER.length]),
 
-  setHeight: (height) => {
-    contentHeight = Math.min(2000, Math.max(14, Number(height) || 116));
-    resizeWindow();
-    if (!win.isVisible()) win.show();
-  },
-  toggleScale: () => {
-    settings.set('scale', settings.get('scale') === 1 ? 2 : 1);
-    resizeWindow();
-  },
-  minimise: () => win.minimize(),
-  close: () => app.quit(),
-  showMenu: () => Menu.buildFromTemplate(mainMenu()).popup({ window: win }),
-  showDevices: async () => Menu.buildFromTemplate(await deviceMenu()).popup({ window: win }),
+  // Windows
+  startDrag: (from) => windows.startDrag(from),
+  startResize: (from) => windows.startDrag(from, true),
+  drag: () => windows.drag(),
+  endDrag: () => windows.endDrag(),
+  shade: (_from, shaded) => windows.setMainHeight(shaded ? SHADE_HEIGHT : MAIN_HEIGHT),
+  toggleWindow: (_from, id) => windows.toggle(id),
+  closeWindow: (from) => (from === 'main' ? app.quit() : windows.close(from)),
+  toggleFullScreen: (from) => windows.toggleFullScreen(from),
+  toggleScale: () => windows.setScale(windows.scale === 1 ? 2 : 1),
+  minimise: () => windows.main.minimize(),
+  showMenu: () => Menu.buildFromTemplate(mainMenu()).popup({ window: windows.main }),
+  showDevices: async () => Menu.buildFromTemplate(await deviceMenu()).popup({ window: windows.main }),
 };
 
-// Errors are returned rather than thrown so that the renderer gets the plain
+// Errors are returned rather than thrown so that the page gets the plain
 // message, without Electron's "Error invoking remote method" prefix.
-ipcMain.handle('call', async (_event, method, args) => {
+ipcMain.handle('call', async (event, method, args) => {
   try {
-    if (!Object.hasOwn(handlers, method)) throw new Error(`Unknown call: ${method}`);
-    return { value: await handlers[method](...args) };
+    const from = windows.idOf(event.sender);
+    if (!from || !Object.hasOwn(handlers, method)) throw new Error(`Unknown call: ${method}`);
+    return { value: await handlers[method](from, ...args) };
   } catch (err) {
-    if (!auth.loggedIn) send('signed-out');
+    showStatus(err.message);
+    // The session can expire while a call is being made.
+    if (!auth.loggedIn && deck.list) askToSignIn();
     return { error: err.message };
   }
 });
@@ -235,8 +239,8 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (win?.isMinimized()) win.restore();
-    win?.focus();
+    if (windows?.main?.isMinimized()) windows.main.restore();
+    windows?.main?.focus();
   });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(() => {
@@ -244,10 +248,14 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(process.platform === 'darwin'
       ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
     settings = new Settings(path.join(app.getPath('userData'), 'settings.json'), safeStorage);
+    windows = new WindowManager({
+      settings,
+      onChange: () => windows.broadcast('windows', windows.openIds),
+    });
     const openExternal = (url) => shell.openExternal(url);
     auth = demo ? demoAuth : new Auth({ store: settings, openExternal });
     client = new SpotifyClient({ auth, fetch: demo ? createDemoFetch().fetch : undefined });
-    if (!demo) builtIn = new BuiltInPlayer({ auth, onStatus: (text) => send('status', text) });
+    if (!demo) builtIn = new BuiltInPlayer({ auth, onStatus: showStatus });
     player = new Player({
       client,
       builtIn,
@@ -256,16 +264,26 @@ if (!app.requestSingleInstanceLock()) {
         throw new Error('The Spotify app is not installed');
       }),
     });
-    player.on('state', (state) => send('state', state));
-    player.on('status', (text) => send('status', text));
+    player.on('state', (state) => windows.broadcast('state', state));
+    player.on('status', showStatus);
     player.on('problem', (err) => {
-      if (auth.loggedIn) send('status', err.message);
+      if (auth.loggedIn) showStatus(err.message);
       else signOut();
     });
-    createWindow();
-    if (auth.loggedIn) {
-      player.start();
-      builtIn?.setEnabled(settings.get('builtInPlayer'));
+    deck = new Deck({ client, player });
+    deck.on('status', showStatus);
+    deck.on('list', (list) => windows.send('playlist', 'list', list));
+    deck.on('cursor', (cursor) => windows.broadcast('cursor', cursor));
+
+    windows.openAll();
+    if (!auth.loggedIn) {
+      askToSignIn();
+      return;
     }
+    player.start();
+    builtIn?.setEnabled(settings.get('builtInPlayer'));
+    const last = settings.get('lastPlaylist');
+    if (last) deck.openPlaylist(last.id, last.name, { autoplay: false }).catch((err) => showStatus(err.message));
+    else showOpenDialog();
   });
 }

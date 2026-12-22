@@ -31,10 +31,14 @@ export class Surface {
   constructor(canvas, width, height) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.resize(width, height);
+  }
+
+  resize(width, height = this.height) {
     this.width = width;
     this.height = height;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
+    this.canvas.style.width = `${width}px`;
+    this.canvas.style.height = `${height}px`;
   }
 
   clear() {

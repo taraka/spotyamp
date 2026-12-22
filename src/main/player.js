@@ -166,6 +166,20 @@ export class Player extends EventEmitter {
     return this.#command(patch, () => this.#startPlayback(body));
   }
 
+  playTracks(tracks) {
+    return this.#command({ track: tracks[0], position: 0, playing: true, contextUri: null },
+      () => this.#startPlayback({ uris: tracks.map((t) => t.uri), position_ms: 0 }));
+  }
+
+  async enqueue(uri) {
+    try {
+      await this.client.post('/me/player/queue', { uri });
+    } catch (err) {
+      if (err.status !== 404) throw err;
+      throw new Error('Play something first, then queue tracks');
+    }
+  }
+
   // Like the classic button: resumes when paused, restarts when playing.
   play() {
     if (this.state.playing) return this.seek(0);

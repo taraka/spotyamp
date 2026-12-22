@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const DEFAULTS = {
-  clientId: '', scale: 2, alwaysOnTop: false, playlistOpen: true, playlistHeight: 232,
-  showRemaining: false, visualiser: 'bars', lastPlaylist: null, windowPosition: null,
+  clientId: '', scale: 2, alwaysOnTop: false, showRemaining: false, visualiser: 'bars', lastPlaylist: null,
+  windows: { playlist: { open: true } },
   builtInPlayer: false, scope: '',
 };
 

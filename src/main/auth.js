@@ -14,6 +14,7 @@ const SCOPES = [
   'user-read-private',
   'playlist-read-private',
   'playlist-read-collaborative',
+  'user-library-read',
   'user-read-playback-state',
   'user-modify-playback-state',
   'user-read-currently-playing',
@@ -35,10 +36,13 @@ export class Auth {
     return Boolean(this.store.clientId && this.store.refreshToken);
   }
 
-  // False for sign-ins from before the built-in player existed.
-  get canStream() {
-    return this.loggedIn && (this.store.scope ?? '').split(' ').includes('streaming');
+  // Sign-ins made by an earlier version may lack newer permissions.
+  #granted(scope) {
+    return this.loggedIn && (this.store.scope ?? '').split(' ').includes(scope);
   }
+
+  get canStream() { return this.#granted('streaming'); }
+  get canReadLibrary() { return this.#granted('user-library-read'); }
 
   async login(clientId) {
     this.#cancelLogin?.();

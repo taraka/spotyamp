@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>Visualiser</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="visualiser.js"></script>
+</head>
+<body>
+<section class="panel pane">
+  <header class="titlebar">
+    <span class="ridge"></span><canvas data-title="VISUALISER"></canvas><span class="ridge"></span>
+    <button id="close" class="tb tb-close" title="Close"></button>
+  </header>
+  <div class="screen" title="Click for the next effect, double-click for full screen">
+    <canvas id="canvas"></canvas>
+    <p id="caption"></p>
+  </div>
+  <div id="grip" title="Drag to resize"></div>
+</section>
+</body>
+</html>

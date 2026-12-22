@@ -2,7 +2,7 @@
 
 A classic-style desktop player for Spotify playlists, for Windows and macOS.
 
-![Spotyamp playing a demo playlist](docs/screenshot.png)
+![Spotyamp's visualiser, player, playlist and media library](docs/screenshot.png)
 
 Spotyamp is a remote control with a retro face: it picks the playlist and drives
 playback, while the official Spotify app produces the sound (through Spotify
@@ -27,6 +27,22 @@ The first start walks you through connecting your account:
 1. Create an app in the [Spotify dashboard](https://developer.spotify.com/dashboard) with **Web API** ticked.
 2. Set its redirect URI to `http://127.0.0.1:43857/callback`.
 3. Paste its Client ID into Spotyamp and sign in. There is no client secret to enter.
+
+## Windows
+
+- **PL**, **ML** and **VIS** on the main window open the playlist, media library
+  and visualiser. Drag a title bar to move a window and a bottom right corner to
+  resize it.
+- Windows snap to each other and to the screen edges. Dragging the main window
+  takes everything docked to it along.
+- **Media library:** your playlists, saved albums and liked songs, plus search.
+  Double-click to play. Playing a song also lines up the songs after it, up to 100.
+- **Queue:** select a song in the playlist or library and press Q. Queued songs
+  are numbered in the playlist. Spotify offers no way to take one out again.
+- **Visualiser:** click for the next effect, double-click or F for full screen.
+
+If you signed in with an earlier version, sign out and in again so that Spotyamp
+may read your library.
 
 ## Built-in player (experimental)
 
@@ -65,25 +81,28 @@ a machine that is logged in to castlabs as above.
 | --- | --- | --- | --- |
 | Z / X / C / V / B | Previous / play / pause / stop / next | L | Open playlist |
 | Left / Right | Seek 5 seconds | J | Jump to track |
-| Up / Down | Volume (or move in the track list) | S / R | Shuffle / repeat |
-| Enter | Play the selected track | Ctrl+D | Toggle double size |
+| Up / Down | Volume (or move in a list) | S / R | Shuffle / repeat |
+| Enter | Play the selected track | Q | Queue the selected track |
+| Ctrl+D | Toggle double size | | |
 
-Click the clock for remaining time and the visualiser to change its style. More
+Click the clock for remaining time and the small spectrum to change its style. More
 sizes, always-on-top and sign-out are in the menu at the top left.
 
 ## Limits set by Spotify
 
 - Apps may only **list** playlists you own or collaborate on. Others still play;
   Spotyamp then shows the upcoming queue instead of the full list.
-- Apps get no access to the audio, so the visualiser is decorative and there is
+- Apps get no access to the audio, so the visuals are decorative and there is
   no equaliser or balance control.
 
 ## Code
 
 `src/main` holds the Electron main process: `auth.js` (PKCE sign-in),
-`spotify.js` (Web API), `player.js` (playback state and commands),
+`spotify.js` (Web API), `player.js` (playback state and commands), `deck.js` (the
+open track list and queue), `windows.js` and `snap.js` (docking windows),
 `builtin.js` (the experimental built-in player) and `demo.js`
-(fake API, also used by the tests). `src/renderer` holds the interface. Run the
+(fake API, also used by the tests). `src/renderer` holds a page
+for each window. Run the
 tests with `npm test`.
 
 Not affiliated with Spotify or Winamp.

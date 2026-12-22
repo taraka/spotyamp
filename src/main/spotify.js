@@ -1,6 +1,7 @@
 // Thin Spotify Web API client plus playlist helpers.
 const API = 'https://api.spotify.com/v1';
 const PAGE_SIZE = 50;
+const SEARCH_LIMIT = 10; // the most Spotify allows per request
 const MAX_INLINE_WAIT_S = 5;
 
 export class SpotifyError extends Error {
@@ -82,13 +83,44 @@ export class SpotifyClient {
 
   async listPlaylists() {
     const playlists = await this.#allPages('/me/playlists');
-    return playlists.filter(Boolean).map((p) => ({
-      id: p.id,
-      name: p.name,
-      owner: p.owner?.display_name ?? '',
-      // Renamed from `tracks` to `items` in February 2026.
-      total: (p.items ?? p.tracks)?.total ?? null,
-    }));
+    return playlists.filter(Boolean).map(toPlaylistEntry);
+  }
+
+  async #libraryPage(path, offset, convert) {
+    const page = await this.get(path, { limit: PAGE_SIZE, offset });
+    return {
+      items: page.items.map(convert),
+      next: page.next ? offset + page.items.length : null,
+      total: page.total,
+    };
+  }
+
+  likedTracks(offset = 0) {
+    return this.#libraryPage('/me/tracks', offset,
+      (entry) => ({ type: 'track', ...toTrack(entry.track ?? entry.item) }));
+  }
+
+  savedAlbums(offset = 0) {
+    return this.#libraryPage('/me/albums', offset, (entry) => toAlbumEntry(entry.album ?? entry.item));
+  }
+
+  async search(q) {
+    const found = await this.get('/search', { q, type: 'track,album,playlist', limit: SEARCH_LIMIT });
+    // Search results can contain nulls.
+    const list = (key, convert) => (found[key]?.items ?? []).filter(Boolean).map(convert);
+    return [
+      ...list('tracks', (t) => ({ type: 'track', ...toTrack(t) })),
+      ...list('albums', toAlbumEntry),
+      ...list('playlists', toPlaylistEntry),
+    ];
+  }
+
+  async loadAlbum(id, name) {
+    const tracks = await this.#allPages(`/albums/${id}/tracks`);
+    return {
+      id, uri: `spotify:album:${id}`, name, readable: true,
+      tracks: tracks.map((track, index) => ({ ...toTrack(track), index })),
+    };
   }
 
   // Spotify only lists the contents of playlists the user owns or collaborates
@@ -118,6 +150,23 @@ function rateLimited(seconds) {
 function parseJson(text) {
   try { return JSON.parse(text); } catch { return null; }
 }
+
+const toPlaylistEntry = (p) => ({
+  type: 'playlist',
+  id: p.id,
+  name: p.name,
+  by: p.owner?.display_name ?? '',
+  // Renamed from `tracks` to `items` in February 2026.
+  total: (p.items ?? p.tracks)?.total ?? null,
+});
+
+const toAlbumEntry = (a) => ({
+  type: 'album',
+  id: a.id,
+  name: a.name,
+  by: a.artists?.map((artist) => artist.name).join(', ') ?? '',
+  total: a.total_tracks ?? null,
+});
 
 export function toTrack(item) {
   // `item` is null for tracks that were removed from the catalogue.

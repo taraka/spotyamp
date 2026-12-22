@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>Media Library</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="library.js"></script>
+</head>
+<body>
+<section class="panel pane">
+  <header class="titlebar">
+    <span class="ridge"></span><canvas data-title="MEDIA LIBRARY"></canvas><span class="ridge"></span>
+    <button id="close" class="tb tb-close" title="Close"></button>
+  </header>
+  <form id="search">
+    <input id="query" placeholder="Search Spotify..." spellcheck="false" aria-label="Search Spotify">
+    <button class="text">Search</button>
+  </form>
+  <nav>
+    <button class="text" data-section="playlists">Playlists</button>
+    <button class="text" data-section="albums">Albums</button>
+    <button class="text" data-section="liked">Liked songs</button>
+    <button class="text" data-section="search" hidden>Results</button>
+  </nav>
+  <div class="screen"><ol id="items" class="list" tabindex="0" aria-label="Library"></ol></div>
+  <footer>
+    <button id="play" class="text" title="Play (Enter)">Play</button>
+    <button id="queue" class="text" title="Play next (Q)">Queue</button>
+    <div class="inset"><canvas id="summary"></canvas></div>
+    <div id="grip" title="Drag to resize"></div>
+  </footer>
+</section>
+</body>
+</html>
