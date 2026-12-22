@@ -43,7 +43,10 @@
             "arm64"
           ]
         }
-      ]
+      ],
+      "extendInfo": {
+        "NSAudioCaptureUsageDescription": "Spotyamp listens to the sound your Mac is playing to make its visualiser move with the music. Nothing is recorded."
+      }
     },
     "afterPack": "scripts/after-pack.cjs",
     "afterSign": "scripts/after-sign.cjs",

@@ -4,7 +4,7 @@ import path from 'node:path';
 const DEFAULTS = {
   clientId: '', scale: 2, alwaysOnTop: false, showRemaining: false, visualiser: 'bars', lastPlaylist: null,
   windows: { playlist: { open: true } },
-  builtInPlayer: false, scope: '',
+  builtInPlayer: false, scope: '', listening: false,
 };
 
 // JSON settings. The refresh token is only written to disk encrypted by the OS

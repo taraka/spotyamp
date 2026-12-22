@@ -1,7 +1,8 @@
 // The main window: display, transport buttons and sliders.
 import { $, call, formatTime, handleKeys, label, LCD_GREEN, on, paintLettering, run } from './common.js';
+import { Listener } from './listener.js';
 import { drawStatusIcon, drawTime, Surface, textWidth } from './pixels.js';
-import { nextMode, Spectrum } from './spectrum.js';
+import { BARS, nextMode, Spectrum } from './spectrum.js';
 
 const MESSAGE_MS = 4000;
 
@@ -18,6 +19,8 @@ const surfaces = {
   info: new Surface($('info'), 154, 7),
 };
 const spectrum = new Spectrum(new Surface($('vis'), 76, 16));
+
+const listener = new Listener({ bars: BARS, onFailure: (reason) => run('listeningFailed', reason) });
 
 function showMessage(text) {
   message = { text, until: Date.now() + MESSAGE_MS };
@@ -161,7 +164,8 @@ function paintFast() {
     const remaining = settings.showRemaining;
     drawTime(surfaces.time, remaining ? duration - now : now, remaining, LCD_GREEN);
   } else surfaces.time.clear();
-  spectrum.draw(settings.visualiser, state.playing, performance.now());
+  const heard = listener.sample(state.playing);
+  spectrum.draw(settings.visualiser, state.playing, performance.now(), heard && { bars: heard.bars, wave: listener.wave });
   paintMarquee();
 }
 
@@ -171,6 +175,7 @@ on('state', applyState);
 on('cursor', (next) => { cursor = next; });
 on('status', showMessage);
 on('windows', applyWindows);
+on('listening', (listening) => listener.set(listening));
 on('signed-in', (signedIn) => { loggedIn = signedIn; });
 
 applyState(state);
@@ -179,3 +184,4 @@ paintSlow();
 setInterval(paintSlow, 500);
 setInterval(paintFast, 50);
 run('ready');
+listener.set(settings.listening);

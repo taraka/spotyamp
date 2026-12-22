@@ -151,3 +151,4 @@ nav .on { background: linear-gradient(#e2cf8c, #a28a44); }
 .fullscreen .pane { padding: 0; }
 .fullscreen :is(.titlebar, #grip) { display: none; }
 .fullscreen .screen { margin: 0; cursor: none; }
+#listen { flex: none; height: 9px; padding: 0 3px; margin-left: -2px; }

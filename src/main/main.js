@@ -1,6 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
-import { app, clipboard, ipcMain, Menu, safeStorage, shell } from 'electron';
+import { app, clipboard, ipcMain, Menu, safeStorage, session, shell } from 'electron';
 import { Auth, REDIRECT_URI } from './auth.js';
 import { BuiltInPlayer } from './builtin.js';
 import { Deck } from './deck.js';
@@ -11,7 +11,8 @@ import { parsePlaylistId, SpotifyClient } from './spotify.js';
 import { WindowManager } from './windows.js';
 
 const DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
-const RENDERER_SETTINGS = ['showRemaining', 'visualiser'];
+const SAVED_BY_PAGES = ['showRemaining', 'visualiser'];
+const RENDERER_SETTINGS = [...SAVED_BY_PAGES, 'listening'];
 const MAIN_HEIGHT = 116;
 const SHADE_HEIGHT = 14;
 const REPEAT_ORDER = ['off', 'context', 'track'];
@@ -116,6 +117,28 @@ function mainMenu() {
   ];
 }
 
+function setListening(on) {
+  settings.set('listening', on);
+  windows.broadcast('listening', on);
+}
+
+// Lets our own pages, and only while the user has asked for it, hear the
+// computer's sound. A capture must include a picture as well, so pages get one
+// of themselves; that way no screen recording permission is needed.
+function allowListening() {
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    const allowed = settings.get('listening') && request.audioRequested && request.frame
+      && windows.ownsFrame(request.frame);
+    callback(allowed ? { video: request.frame, audio: 'loopback' } : null);
+  });
+}
+
+function listeningProblem() {
+  if (process.platform !== 'darwin') return null;
+  const [major, minor = 0] = process.getSystemVersion().split('.').map(Number);
+  return major > 14 || (major === 14 && minor >= 2) ? null : 'Reacting to sound needs macOS 14.2 or later';
+}
+
 async function openList(open) {
   windows.open('playlist');
   await open();
@@ -135,7 +158,7 @@ const handlers = {
   }),
   ready: (from) => windows.ready(from),
   saveSetting: (_from, key, value) => {
-    if (RENDERER_SETTINGS.includes(key)) settings.set(key, value);
+    if (SAVED_BY_PAGES.includes(key)) settings.set(key, value);
   },
 
   // Account
@@ -204,6 +227,23 @@ const handlers = {
   toggleShuffle: () => player.setShuffle(!player.state.shuffle),
   cycleRepeat: () => player.setRepeat(
     REPEAT_ORDER[(REPEAT_ORDER.indexOf(player.state.repeat) + 1) % REPEAT_ORDER.length]),
+
+  // Reacting to sound
+  setListening: (_from, on) => setListening(Boolean(on)),
+  prepareListening: async (from) => {
+    const problem = listeningProblem();
+    if (problem) throw new Error(problem);
+    // Captures must follow a click, but the choice may date from an earlier run.
+    await windows.simulateGesture(from);
+  },
+  listeningRefused: () => (process.platform !== 'darwin' ? 'Could not listen to the computer\'s sound'
+    : `Allow ${app.isPackaged ? 'Spotyamp' : 'your terminal app'} in System Settings > Privacy & Security > Screen & System Audio Recording`),
+  listeningFailed: (_from, reason) => {
+    if (!settings.get('listening')) return; // the other window got there first
+    setListening(false);
+    showStatus(reason);
+    windows.send('visualiser', 'listening-failed', reason);
+  },
 
   // Windows
   startDrag: (from) => windows.startDrag(from),
@@ -275,6 +315,7 @@ if (!app.requestSingleInstanceLock()) {
     deck.on('list', (list) => windows.send('playlist', 'list', list));
     deck.on('cursor', (cursor) => windows.broadcast('cursor', cursor));
 
+    allowListening();
     windows.openAll();
     if (!auth.loggedIn) {
       askToSignIn();

@@ -40,6 +40,12 @@ The first start walks you through connecting your account:
 - **Queue:** select a song in the playlist or library and press Q. Queued songs
   are numbered in the playlist. Spotify offers no way to take one out again.
 - **Visualiser:** click for the next effect, double-click or F for full screen.
+- **Listen** (in the visualiser's title bar, or the A key) makes the visuals react
+  to the music. It listens to everything the computer plays, not just Spotify,
+  and nothing is recorded. It needs Windows, or macOS 14.2 or later. macOS asks
+  for the *System Audio Recording* permission; when run with `npm start` that
+  applies to your terminal app, and not every terminal can ask for it, so use the
+  built app if it is refused.
 
 If you signed in with an earlier version, sign out and in again so that Spotyamp
 may read your library.
@@ -92,8 +98,8 @@ sizes, always-on-top and sign-out are in the menu at the top left.
 
 - Apps may only **list** playlists you own or collaborate on. Others still play;
   Spotyamp then shows the upcoming queue instead of the full list.
-- Apps get no access to the audio, so the visuals are decorative and there is
-  no equaliser or balance control.
+- Apps get no access to the audio, so the visuals are decorative unless you
+  turn on *Listen*, and there is no equaliser or balance control.
 
 ## Code
 

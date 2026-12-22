@@ -40,6 +40,14 @@ export class WindowManager {
     return Object.keys(this.#windows).find((id) => this.#windows[id].webContents === webContents);
   }
 
+  ownsFrame(frame) {
+    return Object.values(this.#windows).some((window) => window.webContents.mainFrame === frame);
+  }
+
+  simulateGesture(id) {
+    return this.#windows[id].webContents.executeJavaScript('undefined', true);
+  }
+
   // ---- Messages
 
   send(id, channel, data) {

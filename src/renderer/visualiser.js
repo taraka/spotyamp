@@ -1,13 +1,16 @@
 // A full-window visualiser in the style of the classic plug-ins: each frame is
 // a warped, faded copy of the last one with a glowing wave drawn on top.
 //
-// Spotify gives apps no access to the audio. The motion follows play and pause
-// and has a tempo of its own for each track, but it doesn't hear the music.
+// Spotify gives apps no access to the audio. With "react to sound" on, this hears
+// the computer's sound output instead. Otherwise the motion follows play and
+// pause, with a made-up tempo for each track.
 import { $, call, handleKeys, label, on, paintLettering, run } from './common.js';
+import { Listener } from './listener.js';
 
 const PRESET_MS = 25_000;
 const BLEND_MS = 3000;
 const CAPTION_MS = 4000;
+const HINT_AFTER_MS = 5000;
 const MAX_WIDTH = 1280; // full screen is drawn at this size and scaled up
 
 // zoom, spin: motion per frame; warp: ripple strength; fold: mirror strength;
@@ -146,7 +149,9 @@ function draw({ p, uniforms }, target, source, values) {
 
 // ---- Presets and motion -------------------------------------------------
 
-let { state } = await call('init');
+let { state, settings } = await call('init');
+const listener = new Listener({ onFailure: (reason) => run('listeningFailed', reason) });
+let hinted = false;
 let preset = Math.floor(Math.random() * PRESETS.length);
 let params = { ...PRESETS[preset] };
 let presetSince = performance.now();
@@ -181,7 +186,14 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(100, now - before);
   before = now;
-  energy += ((state.playing ? 1 : 0) - energy) * Math.min(1, dt / 600);
+  const heard = listener.sample(state.playing);
+  if (listener.silentMs === 0) hinted = false;
+  else if (state.playing && !hinted && listener.silentMs > HINT_AFTER_MS) {
+    hinted = true;
+    caption('No sound heard. Is Spotify playing on this computer?');
+  }
+  const active = heard ? heard.silentMs < 500 : state.playing;
+  energy += ((active ? 1 : 0) - energy) * Math.min(1, dt / 600);
   time += (dt / 1000) * (0.15 + 0.85 * energy);
   if (state.playing && now - presetSince > PRESET_MS) changePreset(1);
   // Glide towards the new preset instead of cutting to it.
@@ -198,9 +210,9 @@ function frame(now) {
     warp: params.warp * speed * (0.2 + 0.8 * energy),
     decay: params.decay ** speed,
     time,
-    bass: energy * pulse,
-    mid: 0.15 + energy * (0.55 + 0.45 * Math.sin(time * 1.3) * Math.sin(time * 0.37)),
-    treble: energy * (0.5 + 0.5 * Math.sin(time * 2.9) * Math.cos(time * 1.1)),
+    bass: energy * (heard ? heard.bass : pulse),
+    mid: 0.15 + energy * (heard ? heard.mid * 1.2 : 0.55 + 0.45 * Math.sin(time * 1.3) * Math.sin(time * 0.37)),
+    treble: energy * (heard ? heard.treble * 1.4 : 0.5 + 0.5 * Math.sin(time * 2.9) * Math.cos(time * 1.1)),
   });
   targets.reverse();
   draw(programs.show, null, targets[0].texture, { fold: params.fold });
@@ -216,7 +228,10 @@ screen.addEventListener('click', (e) => {
 });
 const toggleFullScreen = () => { run('toggleFullScreen'); };
 screen.addEventListener('dblclick', toggleFullScreen);
+const toggleListening = () => run('setListening', !settings.listening);
+$('listen').addEventListener('click', toggleListening);
 handleKeys({
+  a: toggleListening,
   f: toggleFullScreen,
   ' ': () => changePreset(1),
   Escape: () => { if (document.body.classList.contains('fullscreen')) toggleFullScreen(); },
@@ -227,6 +242,17 @@ on('state', (next) => {
   state = next;
   if (changed) caption(label(state.track));
 });
+function applyListening(listening) {
+  settings.listening = listening;
+  $('listen').classList.toggle('on', listening);
+  hinted = false;
+  listener.set(listening);
+}
+on('listening', (listening) => {
+  applyListening(listening);
+  caption(listening ? 'Reacting to sound' : 'Not listening');
+});
+on('listening-failed', caption);
 on('fullscreen', (full) => document.body.classList.toggle('fullscreen', full));
 
 paintLettering();
@@ -242,3 +268,4 @@ if (gl) {
   $('caption').classList.add('show');
 }
 run('ready');
+applyListening(settings.listening);
