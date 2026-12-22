@@ -5,8 +5,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { Auth, REDIRECT_URI } from '../src/main/auth.js';
 import { createDemoFetch, demoAuth } from '../src/main/demo.js';
+import { FLAT, preset, PRESETS, tidy } from '../src/main/equaliser.js';
 import { Player } from '../src/main/player.js';
 import { Settings } from '../src/main/settings.js';
+import { isSigned } from '../src/main/signature.js';
 import { parsePlaylistId, SpotifyClient, toTrack } from '../src/main/spotify.js';
 
 const ID = '37i9dQZF1DXcBWIGoYBM5M';
@@ -144,6 +146,29 @@ test('music started on a device that then fails carries on elsewhere', async () 
   await player.deviceFailed('builtin-id');
   await player.deviceFailed(null);
   assert.equal(starts().length, 2, 'only once');
+});
+
+test('equaliser settings are always usable', () => {
+  assert.deepEqual(tidy(undefined), FLAT);
+  assert.deepEqual(tidy({ on: 1, preamp: 99, bands: [-99, 'x', 3] }),
+    { on: true, preamp: 12, bands: [-12, 0, 3, 0, 0, 0, 0, 0, 0, 0] });
+  for (const name of Object.keys(PRESETS)) assert.deepEqual(tidy(preset(name)), { ...preset(name), preamp: preset(name).preamp + 0 }, name);
+});
+
+test('a missing VMP signature is noticed', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spotyamp-'));
+  const exe = path.join(dir, 'electron.exe');
+  assert.equal(isSigned(exe, 'win32'), false);
+  fs.writeFileSync(`${exe}.sig`, '');
+  assert.equal(isSigned(exe, 'win32'), true);
+  const contents = path.join(dir, 'Electron.app/Contents');
+  const mac = path.join(contents, 'MacOS/Electron');
+  assert.equal(isSigned(mac, 'darwin'), false);
+  const resources = path.join(contents, 'Frameworks/Electron Framework.framework/Versions/A/Resources');
+  fs.mkdirSync(resources, { recursive: true });
+  fs.writeFileSync(path.join(resources, 'Electron Framework.sig'), '');
+  assert.equal(isSigned(mac, 'darwin'), true);
+  assert.equal(isSigned(mac, 'linux'), true);
 });
 
 test('settings keep up with new defaults, but respect choices', () => {

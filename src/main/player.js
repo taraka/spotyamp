@@ -95,6 +95,7 @@ export class Player extends EventEmitter {
       device: {
         id: p.device.id, name: p.device.name,
         supportsVolume: p.device.supports_volume !== false,
+        builtIn: Boolean(p.device.id) && p.device.id === this.builtIn?.deviceId,
       },
       contextUri: p.context?.uri ?? null,
     });

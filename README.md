@@ -34,11 +34,13 @@ The first start walks you through connecting your account:
 
 ## Windows
 
-- **PL**, **ML** and **VIS** on the main window open the playlist, media library
-  and visualiser. Drag a title bar to move a window and a bottom right corner to
-  resize it.
+- **EQ**, **PL**, **ML** and **VIS** on the main window open the equaliser,
+  playlist, media library and visualiser. Drag a title bar to move a window and a
+  bottom right corner to resize it.
 - Windows snap to each other and to the screen edges. Dragging the main window
   takes everything docked to it along.
+- **Equaliser:** ten bands, a preamp and presets. It only changes music played by
+  the [built-in player](#built-in-player), not by the Spotify app.
 - **Media library:** your playlists, saved albums and liked songs, plus search.
   Double-click to play. Playing a song also lines up the songs after it, up to 100.
 - **Play from anywhere:** start something in the Spotify app and the playlist
@@ -72,7 +74,11 @@ Electron has to be signed before Spotify will serve it music:
 
 If it fails, Spotyamp carries on in the Spotify app and shows the reason in the
 DEV menu. Untick **Built-in player** there to always use the Spotify app, or
-untick and tick it to try again. `npm start` prints more detail.
+untick and tick it to try again.
+
+If Spotify refuses the DRM licence even though signing worked, check the
+signature with `python3 -m castlabs_evs.vmp verify-pkg castlabs`, and start
+Spotyamp from a normal terminal: one inside another app can break the check. `npm start` prints more detail.
 
 ## Build installers
 
@@ -106,15 +112,15 @@ sizes, always-on-top and sign-out are in the menu at the top left.
 
 - Apps may only **list** playlists you own or collaborate on. Others still play;
   Spotyamp then shows the upcoming queue instead of the full list.
-- Apps get no access to the audio, so the visuals are decorative unless you
-  turn on *Listen*, and there is no equaliser or balance control.
+- Apps get no access to the audio of the Spotify app, so the equaliser doesn't
+  affect it, and the visuals are decorative unless you turn on *Listen*.
 
 ## Code
 
 `src/main` holds the Electron main process: `auth.js` (PKCE sign-in),
 `spotify.js` (Web API), `player.js` (playback state and commands), `deck.js` (the
 open track list and queue), `windows.js` and `snap.js` (docking windows),
-`builtin.js` (the built-in player) and `demo.js`
+`builtin.js` and `equaliser.js` (the built-in player and its sound) and `demo.js`
 (fake API, also used by the tests). `src/renderer` holds a page
 for each window. Run the
 tests with `npm test`.

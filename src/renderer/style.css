@@ -47,7 +47,7 @@ canvas { display: block; }
 /* Sliders */
 input[type=range] { appearance: none; outline: none; }
 #volume {
-  left: 107px; top: 58px; width: 56px; height: 11px;
+  left: 107px; top: 58px; width: 46px; height: 11px;
   background: linear-gradient(#12121f 1px, hsl(var(--hue, 120) 85% 38%) 1px 4px, #7b7b9c 4px) 0 3px / 100% 5px no-repeat;
 }
 input[type=range]::-webkit-slider-thumb {
@@ -81,10 +81,12 @@ input[type=range]:disabled::-webkit-slider-thumb { visibility: hidden; }
 #previous { left: 16px; } #play { left: 39px; } #pause { left: 62px; } #stop { left: 85px; } #next { left: 108px; }
 #eject { left: 137px; }
 .toggle { display: flex; align-items: center; justify-content: center; gap: 3px; height: 12px; }
-#devices { left: 167px; top: 58px; width: 26px; }
-#playlist { left: 195px; top: 58px; width: 20px; }
-#library { left: 217px; top: 58px; width: 21px; }
-#visualiser { left: 240px; top: 58px; width: 25px; }
+:is(#devices, [data-window]) { gap: 2px; }
+#devices { left: 156px; top: 58px; width: 23px; }
+#equaliser { left: 181px; top: 58px; width: 18px; }
+#playlist { left: 201px; top: 58px; width: 18px; }
+#library { left: 221px; top: 58px; width: 19px; }
+#visualiser { left: 242px; top: 58px; width: 23px; }
 #shuffle { left: 166px; top: 90px; width: 52px; height: 15px; }
 #repeat { left: 221px; top: 90px; width: 32px; height: 15px; }
 .led { width: 3px; height: 3px; background: #3c4a3c; }
@@ -152,3 +154,20 @@ nav .on { background: linear-gradient(#e2cf8c, #a28a44); }
 .fullscreen :is(.titlebar, #grip) { display: none; }
 .fullscreen .screen { margin: 0; cursor: none; }
 #listen { flex: none; height: 9px; padding: 0 3px; margin-left: -2px; }
+
+/* Equaliser */
+#equaliser-panel { height: 116px; }
+#equaliser-panel .row { display: flex; align-items: center; justify-content: space-between; margin: 5px 10px 0; }
+#on { width: 28px; }
+#presets { width: 46px; }
+#sliders { display: flex; justify-content: space-between; margin: 5px 10px 0; }
+#sliders div { width: 18px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+#sliders div:first-child { margin-right: 14px; }
+#sliders input {
+  writing-mode: vertical-lr; direction: rtl; width: 11px; height: 56px;
+  background: linear-gradient(90deg, #12121f 1px, hsl(var(--hue, 60) 85% 42%) 1px 4px, #7b7b9c 4px) 3px 0 / 5px 100% no-repeat;
+}
+#sliders input::-webkit-slider-thumb {
+  width: 11px; height: 11px;
+  background: linear-gradient(transparent 5px, #1a1a28 5px 6px, transparent 6px), linear-gradient(#b9b9c9, #6f6f88);
+}
