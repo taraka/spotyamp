@@ -465,6 +465,8 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(() => {
+    // Installed copies have their own icon; `npm start` would show Electron's.
+    if (!app.isPackaged) app.dock?.setIcon(path.join(import.meta.dirname, '..', 'icon.png'));
     // macOS needs an application menu for Cmd+Q and for pasting into inputs.
     Menu.setApplicationMenu(process.platform === 'darwin'
       ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);

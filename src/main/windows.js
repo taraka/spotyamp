@@ -3,6 +3,8 @@ import path from 'node:path';
 import { app, BrowserWindow, screen } from 'electron';
 import { dockedGroup, findSpot, followers, snapMove, snapResize } from './snap.js';
 
+// macOS uses the app's own icon and ignores this.
+const ICON = path.join(import.meta.dirname, '..', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const SNAP_DISTANCE = 12;
 const MAX_SIZE = 1200;
 // Sizes are in classic player pixels, before scaling.
@@ -104,6 +106,7 @@ export class WindowManager {
       show: false,
       backgroundColor: '#1d1d2e',
       title: kind.title,
+      icon: ICON,
       alwaysOnTop: this.settings.get('alwaysOnTop'),
       webPreferences: {
         preload: path.join(import.meta.dirname, 'preload.cjs'),
