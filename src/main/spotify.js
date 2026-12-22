@@ -116,6 +116,7 @@ export class SpotifyClient {
   }
 
   async loadAlbum(id, name) {
+    name ??= (await this.get(`/albums/${id}`)).name;
     const tracks = await this.#allPages(`/albums/${id}/tracks`);
     return {
       id, uri: `spotify:album:${id}`, name, readable: true,

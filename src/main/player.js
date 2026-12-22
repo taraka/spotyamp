@@ -8,6 +8,7 @@ const POLL_AFTER_COMMAND_MS = 600;
 const LAUNCH_TIMEOUT_MS = 30_000;
 const LAUNCH_POLL_MS = 1500;
 const RETRY_WINDOW_MS = 60_000;
+const SETTLE_MS = 5000;
 
 const IDLE = {
   playing: false, track: null, position: 0, volume: null,
@@ -21,6 +22,7 @@ export class Player extends EventEmitter {
   #timer = null;
   #epoch = 0; // bumped by commands so that older polls can't overwrite them
   #running = false;
+  #startedAt = -Infinity; // Infinity while a start is under way
   #lastStart = null; // { id, body, at } of the last playback request
   state = { ...IDLE, updatedAt: 0 };
 
@@ -64,6 +66,9 @@ export class Player extends EventEmitter {
     this.state = { ...this.state, ...patch, updatedAt: Date.now() };
     this.emit('state', this.state);
   }
+
+  // Just after we start something, Spotify can still report what played before.
+  get settling() { return Date.now() - this.#startedAt < SETTLE_MS; }
 
   // Playback position now, extrapolated from the last known state.
   get position() {
@@ -145,6 +150,15 @@ export class Player extends EventEmitter {
   }
 
   async #startPlayback(body) {
+    this.#startedAt = Infinity;
+    try {
+      return await this.#requestPlayback(body);
+    } finally {
+      this.#startedAt = Date.now();
+    }
+  }
+
+  async #requestPlayback(body) {
     const { id, fresh } = await this.#ensureDevice();
     this.#lastStart = { id, body, at: Date.now() };
     // A device that has only just appeared can reject the first few requests.
@@ -245,7 +259,7 @@ export class Player extends EventEmitter {
     }));
   }
 
-  // What's playing now and next, for playlists we aren't allowed to list.
+  // What's playing now and next, for anything we can't list in full.
   async queue() {
     const q = await this.client.get('/me/player/queue');
     return [q?.currently_playing, ...(q?.queue ?? [])].filter(Boolean).map(toTrack);
