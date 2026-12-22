@@ -28,6 +28,10 @@ const SUBSTITUTES = { '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-'
 // A canvas addressed in player pixels but drawn at screen resolution. Edges are
 // snapped to screen pixels, which keeps it crisp at any scale.
 export class Surface {
+  // Skins are drawn at a whole number of screen pixels to each of theirs, and
+  // the browser shrinks the result to fit.
+  static whole = false;
+
   constructor(canvas, width, height) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -37,7 +41,12 @@ export class Surface {
   resize(width, height = this.height) {
     this.width = width;
     this.height = height;
-    this.k = window.devicePixelRatio;
+    this.k = this.#ratio();
+    if (Surface.whole && !this.ownLook) {
+      this.pixels = [width * this.k, height * this.k];
+      Object.assign(this.canvas.style, { width: `${width}px`, height: `${height}px` });
+      return;
+    }
     // Take up a whole number of screen pixels, or the browser would stretch the
     // picture to fit and blur it. The extra bit makes up for its rounding down.
     this.pixels = [width, height].map((size) => Math.ceil(size * this.k - 0.01));
@@ -46,8 +55,12 @@ export class Surface {
     this.canvas.style.height = h;
   }
 
+  #ratio() {
+    return Surface.whole && !this.ownLook ? Math.max(1, Math.ceil(devicePixelRatio)) : devicePixelRatio;
+  }
+
   clear() {
-    if (this.k !== window.devicePixelRatio) this.resize(this.width);
+    this.resize(this.width);
     [this.canvas.width, this.canvas.height] = this.pixels;
   }
 

@@ -1,6 +1,7 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { app, clipboard, ipcMain, Menu, safeStorage, session, shell } from 'electron';
+import { app, clipboard, dialog, ipcMain, Menu, safeStorage, session, shell } from 'electron';
 import { Auth, REDIRECT_URI } from './auth.js';
 import { BuiltInPlayer } from './builtin.js';
 import { Deck } from './deck.js';
@@ -8,10 +9,12 @@ import { createDemoFetch, demoAuth } from './demo.js';
 import { FLAT, FREQUENCIES, preset, PRESETS, tidy } from './equaliser.js';
 import { Player } from './player.js';
 import { Settings } from './settings.js';
+import { Skins, skinTitle } from './skins.js';
 import { parsePlaylistId, SpotifyClient } from './spotify.js';
 import { WindowManager } from './windows.js';
 
 const DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
+const SKINS_URL = 'https://skins.webamp.org';
 const SAVED_BY_PAGES = ['showRemaining', 'visualiser', 'effect', 'autoEffect'];
 const RENDERER_SETTINGS = [...SAVED_BY_PAGES, 'listening'];
 const MAIN_HEIGHT = 116;
@@ -28,6 +31,8 @@ let client;
 let player;
 let deck;
 let builtIn = null;
+let skins;
+let skin = null; // the one in use, or null for our own look
 
 const showStatus = (text) => windows.send('main', 'status', text);
 
@@ -90,13 +95,67 @@ async function connectDevices() {
   }));
 }
 
+// ---- Skins
+
+function useSkin(name) {
+  skin = name ? skins.load(name) : null;
+  settings.set('skin', name);
+  windows.broadcast('skin', skin);
+  showStatus(`Skin: ${name ? skinTitle(name) : 'Spotyamp'}`);
+}
+
+// For menus, which have nobody to report an error to.
+const attempt = (action) => async () => {
+  try {
+    await action();
+  } catch (err) {
+    showStatus(err.message);
+  }
+};
+
+async function chooseSkinFile() {
+  const { filePaths: [file] } = await dialog.showOpenDialog(windows.main, {
+    title: 'Add a Winamp skin',
+    filters: [{ name: 'Winamp skins', extensions: ['wsz', 'zip'] }],
+    properties: ['openFile'],
+  });
+  if (file) useSkin(skins.add(path.basename(file), fs.readFileSync(file)));
+}
+
+function skinMenu() {
+  const current = skin ? settings.get('skin') : '';
+  const choice = (label, name) => ({ label, type: 'radio', checked: name === current, click: attempt(() => useSkin(name)) });
+  return [
+    choice('Spotyamp', ''),
+    ...skins.list().map((name) => choice(skinTitle(name).replaceAll('&', '&&'), name)),
+    { type: 'separator' },
+    { label: 'Add a skin...', click: attempt(chooseSkinFile) },
+    { label: 'Find skins online', click: () => shell.openExternal(SKINS_URL) },
+    {
+      label: 'Open skins folder',
+      click: () => {
+        fs.mkdirSync(skins.folder, { recursive: true });
+        shell.openPath(skins.folder);
+      },
+    },
+  ];
+}
+
+const showDevices = async () => Menu.buildFromTemplate(await deviceMenu()).popup({ window: windows.main });
+
 function mainMenu() {
   const { track } = player.state;
   const signedIn = auth.loggedIn;
   return [
     { label: 'Open playlist...', enabled: signedIn, click: showOpenDialog },
     { label: 'Show track in Spotify', enabled: Boolean(track?.uri), click: () => shell.openExternal(track.uri) },
+    { label: 'Choose where Spotify plays...', enabled: signedIn, click: showDevices },
     { type: 'separator' },
+    ...[['library', 'Media library'], ['visualiser', 'Visualiser']].map(([id, label]) => ({
+      label, type: 'checkbox', checked: windows.isOpen(id), click: () => windows.toggle(id),
+    })),
+    { type: 'separator' },
+    { label: 'Skin', submenu: skinMenu() },
     {
       label: 'Size',
       submenu: [1, 1.5, 2, 3].map((scale) => ({
@@ -175,6 +234,8 @@ const handlers = {
     frequencies: FREQUENCIES,
     settings: Object.fromEntries(RENDERER_SETTINGS.map((key) => [key, settings.get(key)])),
   }),
+  getSkin: () => skin,
+  addSkin: (_from, name, bytes) => useSkin(skins.add(String(name), Buffer.from(bytes))),
   setEqualiser: (from, equaliser, message) => {
     setEqualiser(equaliser, from);
     showStatus(String(message));
@@ -292,9 +353,18 @@ const handlers = {
   closeWindow: (from) => (from === 'main' ? app.quit() : windows.close(from)),
   toggleFullScreen: (from) => windows.toggleFullScreen(from),
   toggleScale: () => windows.setScale(windows.scale === 1 ? 2 : 1),
+  toggleAlwaysOnTop: () => {
+    const on = !settings.get('alwaysOnTop');
+    windows.setAlwaysOnTop(on);
+    showStatus(`Always on top: ${on ? 'on' : 'off'}`);
+  },
+  showTrack: () => {
+    const { track } = player.state;
+    if (track?.uri) shell.openExternal(track.uri);
+  },
   minimise: () => windows.main.minimize(),
   showMenu: () => Menu.buildFromTemplate(mainMenu()).popup({ window: windows.main }),
-  showDevices: async () => Menu.buildFromTemplate(await deviceMenu()).popup({ window: windows.main }),
+  showDevices,
 };
 
 // Errors are returned rather than thrown so that the page gets the plain
@@ -325,6 +395,10 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(process.platform === 'darwin'
       ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
     settings = new Settings(path.join(app.getPath('userData'), 'settings.json'), safeStorage);
+    skins = new Skins(path.join(app.getPath('userData'), 'skins'));
+    try {
+      if (settings.get('skin')) skin = skins.load(settings.get('skin'));
+    } catch { /* it has been deleted: use our own look */ }
     windows = new WindowManager({
       settings,
       onChange: () => windows.broadcast('windows', windows.openIds),

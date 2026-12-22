@@ -5,7 +5,7 @@ import { FLAT } from './equaliser.js';
 const DEFAULTS = {
   clientId: '', scale: 2, alwaysOnTop: false, showRemaining: false, visualiser: 'bars', effect: '', autoEffect: true, lastPlaylist: null,
   windows: { playlist: { open: true } },
-  preferBuiltIn: true, scope: '', listening: false, equaliser: FLAT,
+  preferBuiltIn: true, scope: '', listening: false, skin: '', equaliser: FLAT,
 };
 
 // JSON settings. The refresh token is only written to disk encrypted by the OS

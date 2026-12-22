@@ -1,6 +1,7 @@
 // The equaliser window: a preamp and ten bands, as in the original.
-import { $, call, handleKeys, LCD_GREEN, on, paintLettering, run } from './common.js';
+import { $, call, displayWidth, drawText, handleKeys, LCD_GREEN, on, paintLettering, run } from './common.js';
 import { Surface, textWidth } from './pixels.js';
+import { drawPart, skin } from './skin.js';
 
 const RANGE_DB = 12;
 let { equaliser, frequencies, state } = await call('init');
@@ -24,6 +25,7 @@ const sliders = ['PRE', ...frequencies.map(name)].map((text, i) => {
   const lettering = document.createElement('canvas');
   const column = document.createElement('div');
   column.append(input, lettering);
+  column.style.setProperty('--column', i);
   $('sliders').append(column);
   return { input, text, surface: new Surface(lettering, textWidth(text), 5) };
 });
@@ -41,6 +43,7 @@ function paint() {
   sliders.forEach(({ input, text, surface }, i) => {
     input.value = values[i];
     input.style.setProperty('--hue', 60 - values[i] * 5);
+    input.style.setProperty('--frame', Math.round(((values[i] + RANGE_DB) / (2 * RANGE_DB)) * 27));
     surface.clear();
     surface.text(text, 0, 0, '#a9a9c4');
   });
@@ -48,16 +51,18 @@ function paint() {
 }
 
 function paintCurve() {
+  curve.resize(skin ? 113 : 160);
   curve.clear();
   // Spotify's own apps play their sound out of our reach.
   if (equaliser.on && state.device && !state.device.builtIn) {
-    const text = 'ONLY FOR BUILT-IN PLAYER';
-    curve.text(text, Math.round((curve.width - textWidth(text)) / 2), 7, '#ffb060');
+    const text = 'BUILT-IN PLAYER ONLY';
+    drawText(curve, text, Math.round((curve.width - displayWidth(text)) / 2), 7, '#ffb060');
     return;
   }
   const { bands } = equaliser;
   const y = (db) => 9 - (db / RANGE_DB) * 8;
-  curve.rect(0, y(0), curve.width, 1, '#2a2a40');
+  if (skin) drawPart(curve, 'eqmain', [0, 314, 113, 1], 0, y(equaliser.preamp));
+  else curve.rect(0, y(0), curve.width, 1, '#2a2a40');
   let last = null;
   for (let x = 0; x < curve.width; x++) {
     const at = (x / (curve.width - 1)) * (bands.length - 1);
@@ -65,7 +70,9 @@ function paintCurve() {
     const ease = (1 - Math.cos((at - i) * Math.PI)) / 2;
     const now = Math.round(y(bands[i] + (bands[i + 1] - bands[i]) * ease));
     const top = Math.min(now, last ?? now);
-    curve.rect(x, top, 1, Math.abs(now - (last ?? now)) + 1, equaliser.on ? LCD_GREEN : '#4a704a');
+    const height = Math.abs(now - (last ?? now)) + 1;
+    if (skin) drawPart(curve, 'eqmain', [115, 294 + top, 1, height], x, top);
+    else curve.rect(x, top, 1, height, equaliser.on ? LCD_GREEN : '#4a704a');
     last = now;
   }
 }

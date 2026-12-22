@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <title>Equaliser</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="skin.css">
 <script type="module" src="equaliser.js"></script>
 </head>
 <body>
@@ -15,6 +16,7 @@
   </header>
   <div class="row">
     <button id="on" class="toggle" title="Turn the equaliser on or off"><i class="led"></i><canvas data-text="ON"></canvas></button>
+    <i id="auto" class="skin-only"></i>
     <div class="inset"><canvas id="curve"></canvas></div>
     <button id="presets" class="toggle"><canvas data-text="PRESETS"></canvas></button>
   </div>

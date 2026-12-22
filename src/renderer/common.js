@@ -1,6 +1,7 @@
 // Shared by every window: talking to the main process, the title bar, docking
 // drags and the classic keys.
 import { Surface, textWidth } from './pixels.js';
+import { onSkin, paintGenericTitle, setSkin, skin, skinText, skinTextWidth } from './skin.js';
 
 const { call: invoke, on } = window.spotyamp;
 export { on };
@@ -22,20 +23,50 @@ export const formatTime = (ms) => {
   const ss = String(s % 60).padStart(2, '0');
   return s >= 3600 ? `${Math.floor(s / 3600)}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
 };
+// Where the music has got to by now.
+export function positionOf(state) {
+  if (!state.playing) return state.position;
+  return Math.min(state.position + Date.now() - state.updatedAt, state.track?.duration ?? 0);
+}
 export const label = (track) => (track.artist ? `${track.artist} - ${track.title}` : track.title);
 
 // ---- Pixel lettering ----------------------------------------------------
 
 const lettering = [...document.querySelectorAll('canvas[data-text], canvas[data-title]')]
-  .map((canvas) => ({ canvas, surface: new Surface(canvas, 5, 5) }));
+  .map((canvas) => ({ canvas, surface: Object.assign(new Surface(canvas, 5, 5), { ownLook: true }) }));
 export function paintLettering() {
   for (const { canvas, surface } of lettering) {
     const { title, text = title } = canvas.dataset;
+    if (title && skin?.sheets.gen) {
+      paintGenericTitle();
+      continue;
+    }
     surface.resize(textWidth(text), 5);
     surface.clear();
     surface.text(text, 0, 0, title ? '#fff' : '#20202e');
   }
 }
+
+// Text for the displays, in the skin's lettering if it has the characters.
+export const displayWidth = (text) => skinTextWidth(text) ?? textWidth(text);
+export function drawText(surface, text, x, y, colour = LCD_GREEN) {
+  if (skinTextWidth(text) !== null) skinText(surface, text, x, y);
+  else surface.text(text, x, y, skin?.textColour ?? colour);
+}
+
+// ---- Skins --------------------------------------------------------------
+
+on('skin', setSkin);
+onSkin(() => window.dispatchEvent(new Event('resize')));
+await setSkin(await call('getSkin'));
+
+// A skin can be dropped on any window.
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  const [file] = e.dataTransfer.files;
+  if (file) run('addSkin', file.name, new Uint8Array(await file.arrayBuffer()));
+});
 
 // ---- Dragging windows ---------------------------------------------------
 

@@ -1,9 +1,10 @@
 // The playlist window: the open track list, plus the open and sign-in forms.
-import { $, call, formatTime, handleKeys, label, LCD_GREEN, on, paintLettering, run } from './common.js';
+import { $, call, drawText, formatTime, handleKeys, label, on, paintLettering, positionOf, run } from './common.js';
 import { List } from './list.js';
 import { Surface } from './pixels.js';
+import { drawSmallTime, skin } from './skin.js';
 
-let { list, cursor, loggedIn, clientId, redirectUri } = await call('init');
+let { list, cursor, state, loggedIn, clientId, redirectUri } = await call('init');
 const summary = new Surface($('summary'), 100, 11);
 
 const tracks = new List($('tracks'), {
@@ -58,13 +59,40 @@ function showCursor(next) {
 
 function paint() {
   paintLettering();
+  placeHandle();
   summary.resize(summary.canvas.parentElement.clientWidth);
   summary.clear();
   if (!list) return;
   const length = list.readable && list.tracks.length
     ? `${formatTime(list.tracks.reduce((sum, t) => sum + t.duration, 0))}  ` : '';
-  summary.text(`${length}${list.name}`, 3, 3, LCD_GREEN);
+  drawText(summary, `${length}${list.name}`, skin ? 0 : 3, 3);
 }
+
+// ---- Parts that only skins have -----------------------------------------
+
+const smallTime = new Surface($('small-time'), 26, 6);
+function paintSmallTime() {
+  if (skin) drawSmallTime(smallTime, state.track ? positionOf(state) : null);
+}
+setInterval(paintSmallTime, 500);
+for (const button of document.querySelectorAll('[data-run]')) button.addEventListener('click', () => run(button.dataset.run));
+$('library').addEventListener('click', () => run('toggleWindow', 'library'));
+
+// Skins have a scroll handle of a fixed size, which scrollbars can't have.
+const handle = $('scroll').firstElementChild;
+const scrollRoom = () => $('scroll').clientHeight - handle.clientHeight;
+function placeHandle() {
+  const { scrollTop, scrollHeight, clientHeight } = $('tracks');
+  const hidden = scrollHeight - clientHeight;
+  handle.style.top = `${hidden > 0 ? Math.round((scrollTop / hidden) * scrollRoom()) : 0}px`;
+}
+function scrollTo(event) {
+  const y = event.clientY - $('scroll').getBoundingClientRect().top - handle.clientHeight / 2;
+  $('tracks').scrollTop = (y / scrollRoom()) * ($('tracks').scrollHeight - $('tracks').clientHeight);
+}
+$('scroll').addEventListener('pointerdown', (e) => { $('scroll').setPointerCapture(e.pointerId); scrollTo(e); });
+$('scroll').addEventListener('pointermove', (e) => { if ($('scroll').hasPointerCapture(e.pointerId)) scrollTo(e); });
+$('tracks').addEventListener('scroll', placeHandle);
 
 // ---- Jump to track ------------------------------------------------------
 
@@ -170,6 +198,7 @@ handleKeys({
   },
 });
 
+on('state', (next) => { state = next; paintSmallTime(); });
 on('list', showList);
 on('cursor', showCursor);
 on('signed-in', applySignedIn);
