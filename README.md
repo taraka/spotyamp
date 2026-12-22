@@ -50,6 +50,8 @@ The first start walks you through connecting your account:
   the library. An artist adds up to ten of their songs.
 - **Play from anywhere:** start something in the Spotify app and the playlist
   window shows it: the whole playlist or album, or else what's coming up.
+- **Up next:** the top of the playlist window shows what Spotify plays next, including
+  queued and shuffled songs. Press N or **Next** to hide it.
 - **Queue:** select a song in the playlist or library and press Q. Queued songs
   are numbered in the playlist. Spotify offers no way to take one out again.
 - **Visualiser:** right-click to choose one of 16 effects, which then stays until
@@ -73,8 +75,9 @@ added and links to the [Winamp Skin Museum](https://skins.webamp.org).
 
 - Skins have no DEV, ML or VIS buttons. The menu has all three; the skin's own
   **V** opens the visualiser and the playlist's **LIST** button the media library.
-- In the playlist, **ADD** opens a playlist, **SEL** jumps to a track and **MISC**
-  queues the selected one. **REM**, **AUTO** and the balance slider do nothing.
+- In the playlist, **ADD** opens a playlist, **REM** shows or hides what's up next,
+  **SEL** jumps to a track and **MISC** queues the selected one. **AUTO** and the
+  balance slider do nothing.
 - Anything a skin leaves out keeps Spotyamp's own look. Skins' cursors and
   unusual window shapes aren't used, nor are "modern" (`.wal`) skins.
 

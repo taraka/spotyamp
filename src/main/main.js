@@ -16,7 +16,7 @@ import { WindowManager } from './windows.js';
 
 const DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
 const SKINS_URL = 'https://skins.webamp.org';
-const SAVED_BY_PAGES = ['showRemaining', 'visualiser', 'effect', 'autoEffect'];
+const SAVED_BY_PAGES = ['showRemaining', 'visualiser', 'effect', 'autoEffect', 'showUpcoming'];
 const RENDERER_SETTINGS = [...SAVED_BY_PAGES, 'listening'];
 const MAIN_HEIGHT = 116;
 const SHADE_HEIGHT = 14;
@@ -290,6 +290,7 @@ const handlers = {
     state: player.state,
     cursor: deck.cursor,
     list: deck.list,
+    upcoming: deck.upcoming,
     openWindows: windows.openIds,
     equaliser: tidy(settings.get('equaliser')),
     frequencies: FREQUENCIES,
@@ -504,6 +505,7 @@ if (!app.requestSingleInstanceLock()) {
     deck = new Deck({ client, player });
     deck.on('status', showStatus);
     deck.on('list', (list) => windows.send('playlist', 'list', list));
+    deck.on('upcoming', (tracks) => windows.send('playlist', 'upcoming', tracks));
     deck.on('cursor', (cursor) => windows.broadcast('cursor', cursor));
 
     allowListening();

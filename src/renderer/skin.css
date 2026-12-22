@@ -81,8 +81,8 @@
 #scroll i { position: absolute; width: 8px; height: 18px; }
 .has-pledit footer { position: relative; height: 38px; }
 .has-pledit footer > * { position: absolute; }
-.has-pledit footer > button { top: 8px; width: 22px; height: 18px; padding: 0; background: none; box-shadow: none; font-size: 0; }
-.has-pledit #open { left: 14px; } .has-pledit #jump { left: 72px; } .has-pledit #queue { left: 101px; } .has-pledit footer #library { right: 22px; }
+.has-pledit footer > button, .has-pledit footer > button.on { top: 8px; width: 22px; height: 18px; padding: 0; background: none; box-shadow: none; font-size: 0; }
+.has-pledit #open { left: 14px; } .has-pledit #next { left: 43px; } .has-pledit #jump { left: 72px; } .has-pledit #queue { left: 101px; } .has-pledit footer #library { right: 22px; }
 .has-pledit footer .inset { right: 53px; top: 7px; width: 90px; background: none; box-shadow: none; }
 .has-pledit #transport { right: 87px; top: 22px; width: 60px; height: 10px; display: flex; }
 #transport button { width: 10px; height: 10px; }
@@ -96,7 +96,9 @@
 .has-gen #search { margin: 3px 3px 1px; }
 .has-gen #browser { margin: 2px 3px; }
 .has-gen #browser .screen { background: var(--screen); box-shadow: 0 0 0 1px color-mix(in srgb, var(--lcd) 40%, transparent); }
-.has-gen nav h2 { color: inherit; opacity: .7; }
+.has-gen nav h2, .has-pledit #upcoming h2, .has-pledit #upcoming li span:nth-child(2) { color: inherit; opacity: .7; }
+.has-pledit #upcoming { border-color: color-mix(in srgb, var(--lcd) 40%, transparent); }
+.has-pledit #upcoming .list::-webkit-scrollbar { display: none; }
 .has-gen footer { padding: 0 4px; }
 .has-gen footer .inset { background: none; box-shadow: none; }
 .has-gen ::-webkit-scrollbar-track { background: transparent; }

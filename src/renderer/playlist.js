@@ -4,7 +4,7 @@ import { List } from './list.js';
 import { Surface } from './pixels.js';
 import { drawSmallTime, skin } from './skin.js';
 
-let { list, cursor, state, loggedIn, clientId, redirectUri } = await call('init');
+let { list, cursor, upcoming, settings, state, loggedIn, clientId, redirectUri } = await call('init');
 const summary = new Surface($('summary'), 100, 11);
 
 const tracks = new List($('tracks'), {
@@ -33,7 +33,30 @@ function showList(next) {
   if (next && !(next.followed && list)) $('open-dialog').hidden = true;
   list = next;
   tracks.set(list?.tracks ?? [], noteFor());
+  showUpcoming();
   showCursor(cursor);
+}
+
+// What Spotify plays next, which isn't always the next in the list: there may be
+// queued songs, or shuffle may be on. Lists we can't read show this already.
+function showUpcoming() {
+  $('next').classList.toggle('on', settings.showUpcoming);
+  $('upcoming').hidden = !settings.showUpcoming || !upcoming.length || !list?.readable;
+  $('upcoming').querySelector('ol').replaceChildren(...upcoming.map((track) => {
+    const li = document.createElement('li');
+    for (const text of [label(track), track.queued ? 'queued' : '', formatTime(track.duration)]) {
+      const span = document.createElement('span');
+      span.textContent = text;
+      li.append(span);
+    }
+    return li;
+  }));
+  placeHandle();
+}
+function toggleUpcoming() {
+  settings.showUpcoming = !settings.showUpcoming;
+  run('saveSetting', 'showUpcoming', settings.showUpcoming);
+  showUpcoming();
 }
 
 let marked = [];
@@ -190,10 +213,12 @@ const enqueue = () => run('enqueue', tracks.selectedRow);
 $('open').addEventListener('click', () => run('showOpenDialog'));
 $('jump').addEventListener('click', () => run('showFind'));
 $('queue').addEventListener('click', enqueue);
+$('next').addEventListener('click', toggleUpcoming);
 setUpNewPlaylist(() => $('tracks').focus());
 handleKeys({
   ...tracks.keys,
   q: enqueue,
+  n: toggleUpcoming,
   Escape: () => {
     if (!$('find').hidden) hideFind();
     else $('open-dialog').hidden = true;
@@ -203,6 +228,7 @@ handleKeys({
 on('state', (next) => { state = next; paintSmallTime(); });
 on('list', showList);
 on('cursor', showCursor);
+on('upcoming', (next) => { upcoming = next; showUpcoming(); });
 on('signed-in', applySignedIn);
 on('open-dialog', showOpenDialog);
 on('find', showFind);

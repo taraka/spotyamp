@@ -133,7 +133,7 @@ export function createDemoFetch() {
           shuffle_state: s.shuffle, repeat_state: s.repeat, context: s.list.uri ? { uri: s.list.uri } : null,
         });
       case 'GET /me/player/queue':
-        return reply({ currently_playing: playingNow(), queue: s.list?.songs.slice(s.index + 1) ?? [] });
+        return reply({ currently_playing: playingNow(), queue: [...s.queue, ...(s.list?.songs.slice(s.index + 1) ?? [])] });
       case 'PUT /me/player/play':
         if (json?.context_uri) {
           const found = [...playlists, ...albums].find((p) => json.context_uri.endsWith(p.id));

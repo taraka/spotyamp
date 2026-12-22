@@ -150,10 +150,10 @@ export class Player extends EventEmitter {
     throw new Error('No Spotify player found - open the Spotify app and try again');
   }
 
-  async #startPlayback(body) {
-    this.#startedAt = Infinity;
+  async #startPlayback(patch, body) {
+    this.#startedAt = Infinity; // before anyone hears of the new state
     try {
-      return await this.#requestPlayback(body);
+      return await this.#command(patch, () => this.#requestPlayback(body));
     } finally {
       this.#startedAt = Date.now();
     }
@@ -179,7 +179,7 @@ export class Player extends EventEmitter {
     const last = this.#lastStart;
     if (!deviceId || last?.id !== deviceId || Date.now() - last.at > RETRY_WINDOW_MS) return;
     this.#lastStart = null;
-    await this.#command({}, () => this.#startPlayback(last.body));
+    await this.#startPlayback({}, last.body);
   }
 
   // Omit `track` to let Spotify choose the starting point.
@@ -190,12 +190,12 @@ export class Player extends EventEmitter {
       body.position_ms = 0;
     }
     const patch = track ? { track, position: 0, playing: true, contextUri: playlist.uri } : {};
-    return this.#command(patch, () => this.#startPlayback(body));
+    return this.#startPlayback(patch, body);
   }
 
   playTracks(tracks) {
-    return this.#command({ track: tracks[0], position: 0, playing: true, contextUri: null },
-      () => this.#startPlayback({ uris: tracks.map((t) => t.uri), position_ms: 0 }));
+    return this.#startPlayback({ track: tracks[0], position: 0, playing: true, contextUri: null },
+      { uris: tracks.map((t) => t.uri), position_ms: 0 });
   }
 
   async enqueue(uri) {
@@ -210,7 +210,7 @@ export class Player extends EventEmitter {
   // Like the classic button: resumes when paused, restarts when playing.
   play() {
     if (this.state.playing) return this.seek(0);
-    return this.#command({ playing: true }, () => this.#startPlayback());
+    return this.#startPlayback({ playing: true });
   }
 
   async pause() {
