@@ -47,7 +47,9 @@ The first start walks you through connecting your account:
   window shows it: the whole playlist or album, or else what's coming up.
 - **Queue:** select a song in the playlist or library and press Q. Queued songs
   are numbered in the playlist. Spotify offers no way to take one out again.
-- **Visualiser:** click for the next effect, double-click or F for full screen.
+- **Visualiser:** right-click to choose one of 16 effects, which then stays until
+  you turn **Change automatically** back on. Click for the next effect,
+  double-click or F for full screen.
 - **Listen** (in the visualiser's title bar, or the A key) makes the visuals react
   to the music. It listens to everything the computer plays, not just Spotify,
   and nothing is recorded. It needs Windows, or macOS 14.2 or later. macOS asks
