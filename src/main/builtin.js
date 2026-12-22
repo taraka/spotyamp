@@ -3,7 +3,9 @@
 // Widevine module, which the castlabs Electron build downloads on first use.
 import http from 'node:http';
 import path from 'node:path';
-import { BrowserWindow, components, ipcMain, session } from 'electron';
+import { app, BrowserWindow, components, ipcMain, session } from 'electron';
+import { FREQUENCIES } from './equaliser.js';
+import { isSigned } from './signature.js';
 
 const START_TIMEOUT_MS = 60_000;
 const PARTITION = 'builtin-player';
@@ -42,9 +44,11 @@ export class BuiltInPlayer {
   enabled = false;
   deviceId = null;
   failure = null;
+  #equaliser;
 
   // `onFailure` gets the ID of the device that was lost, if it had started.
-  constructor({ auth, onStatus, onFailure = () => {} }) {
+  constructor({ auth, equaliser, onStatus, onFailure = () => {} }) {
+    this.#equaliser = equaliser;
     this.auth = auth;
     this.onStatus = onStatus;
     this.onFailure = onFailure;
@@ -56,10 +60,24 @@ export class BuiltInPlayer {
       this.#checkSender(event);
       this.#onReport(type, detail);
     });
+    ipcMain.on('builtin:equaliser', (event) => {
+      if (event.sender === this.#window?.webContents && event.senderFrame) this.#sendEqualiser(event.senderFrame);
+    });
+  }
+
+  // Spotify's player runs in a frame of its own, so tell all of them.
+  setEqualiser(equaliser) {
+    this.#equaliser = equaliser;
+    for (const frame of this.#window?.webContents.mainFrame.framesInSubtree ?? []) this.#sendEqualiser(frame);
+  }
+
+  #sendEqualiser(frame) {
+    frame.send('builtin:equaliser', { ...this.#equaliser, frequencies: FREQUENCIES });
   }
 
   #checkSender(event) {
-    if (event.sender !== this.#window?.webContents) throw new Error('Unexpected sender');
+    const page = this.#window?.webContents;
+    if (event.sender !== page || event.senderFrame !== page.mainFrame) throw new Error('Unexpected sender');
   }
 
   setEnabled(enabled) {
@@ -80,6 +98,10 @@ export class BuiltInPlayer {
 
   #start() {
     if (!this.auth.canStream) return Promise.reject(this.#fail(FATAL.authentication_error()));
+    // Spotify is certain to refuse it, so don't keep anyone waiting.
+    if (!isSigned()) {
+      return Promise.reject(this.#fail(app.isPackaged ? 'this copy was built without a signature' : 'not signed yet - run "npm run vmp-sign"'));
+    }
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => this.#fail('timed out while starting'), START_TIMEOUT_MS);
       const settle = {
@@ -122,6 +144,7 @@ export class BuiltInPlayer {
         session: playerSession,
         preload: path.join(import.meta.dirname, 'builtin-preload.cjs'),
         sandbox: true,
+        nodeIntegrationInSubFrames: true, // only means that the preload runs in them
         autoplayPolicy: 'no-user-gesture-required',
         backgroundThrottling: false,
       },

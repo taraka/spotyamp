@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>Equaliser</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="equaliser.js"></script>
+</head>
+<body>
+<section id="equaliser-panel" class="panel">
+  <header class="titlebar">
+    <span class="ridge"></span><canvas data-title="EQUALISER"></canvas><span class="ridge"></span>
+    <button id="close" class="tb tb-close" title="Close"></button>
+  </header>
+  <div class="row">
+    <button id="on" class="toggle" title="Turn the equaliser on or off"><i class="led"></i><canvas data-text="ON"></canvas></button>
+    <div class="inset"><canvas id="curve"></canvas></div>
+    <button id="presets" class="toggle"><canvas data-text="PRESETS"></canvas></button>
+  </div>
+  <div id="sliders"></div>
+</section>
+</body>
+</html>

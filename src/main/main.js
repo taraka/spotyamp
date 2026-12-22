@@ -5,6 +5,7 @@ import { Auth, REDIRECT_URI } from './auth.js';
 import { BuiltInPlayer } from './builtin.js';
 import { Deck } from './deck.js';
 import { createDemoFetch, demoAuth } from './demo.js';
+import { FLAT, FREQUENCIES, preset, PRESETS, tidy } from './equaliser.js';
 import { Player } from './player.js';
 import { Settings } from './settings.js';
 import { parsePlaylistId, SpotifyClient } from './spotify.js';
@@ -117,6 +118,22 @@ function mainMenu() {
   ];
 }
 
+function setEqualiser(next, except) {
+  const equaliser = tidy(next);
+  settings.set('equaliser', equaliser);
+  builtIn?.setEqualiser(equaliser);
+  // Not to the window it came from, whose sliders may have moved on already.
+  if (!except) windows.send('equaliser', 'equaliser', equaliser);
+}
+
+const presetMenu = () => ['Flat', null, ...Object.keys(PRESETS)].map((name) => (name === null ? { type: 'separator' } : {
+  label: name,
+  click: () => {
+    setEqualiser(name === 'Flat' ? { ...FLAT, on: settings.get('equaliser').on } : preset(name));
+    showStatus(`EQ: ${name}`);
+  },
+}));
+
 function setListening(on) {
   settings.set('listening', on);
   windows.broadcast('listening', on);
@@ -154,8 +171,15 @@ const handlers = {
     cursor: deck.cursor,
     list: deck.list,
     openWindows: windows.openIds,
+    equaliser: tidy(settings.get('equaliser')),
+    frequencies: FREQUENCIES,
     settings: Object.fromEntries(RENDERER_SETTINGS.map((key) => [key, settings.get(key)])),
   }),
+  setEqualiser: (from, equaliser, message) => {
+    setEqualiser(equaliser, from);
+    showStatus(String(message));
+  },
+  showPresets: (from) => Menu.buildFromTemplate(presetMenu()).popup({ window: windows.get(from) }),
   ready: (from) => windows.ready(from),
   saveSetting: (_from, key, value) => {
     if (SAVED_BY_PAGES.includes(key)) settings.set(key, value);
@@ -298,6 +322,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!demo) {
       builtIn = new BuiltInPlayer({
         auth,
+        equaliser: tidy(settings.get('equaliser')),
         onStatus: showStatus,
         onFailure: (id) => player.deviceFailed(id).catch((err) => showStatus(err.message)),
       });

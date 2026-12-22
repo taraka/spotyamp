@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { FLAT } from './equaliser.js';
 
 const DEFAULTS = {
   clientId: '', scale: 2, alwaysOnTop: false, showRemaining: false, visualiser: 'bars', lastPlaylist: null,
   windows: { playlist: { open: true } },
-  preferBuiltIn: true, scope: '', listening: false,
+  preferBuiltIn: true, scope: '', listening: false, equaliser: FLAT,
 };
 
 // JSON settings. The refresh token is only written to disk encrypted by the OS
