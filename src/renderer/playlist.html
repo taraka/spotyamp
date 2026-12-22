@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <title>Playlist</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="skin.css">
 <script type="module" src="playlist.js"></script>
 </head>
 <body>
@@ -38,11 +39,17 @@
       <p id="setup-message" role="alert"></p>
     </form>
   </div>
+  <div id="scroll" class="skin-only"><i></i></div>
   <footer>
     <button id="open" class="text" title="Open playlist (L)">Open</button>
     <button id="queue" class="text" title="Play next (Q)">Queue</button>
     <button id="jump" class="text" title="Jump to track (J)">Jump</button>
     <div class="inset"><canvas id="summary"></canvas></div>
+    <button id="library" class="skin-only" title="Media library"></button>
+    <div id="transport" class="skin-only">
+      <button data-run="previous" title="Previous (Z)"></button><button data-run="play" title="Play (X)"></button><button data-run="pause" title="Pause (C)"></button><button data-run="stop" title="Stop (V)"></button><button data-run="next" title="Next (B)"></button><button data-run="showOpenDialog" title="Open playlist (L)"></button>
+    </div>
+    <canvas id="small-time" class="skin-only"></canvas>
     <div id="grip" title="Drag to resize"></div>
   </footer>
 </section>

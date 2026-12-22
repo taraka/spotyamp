@@ -60,6 +60,19 @@ The first start walks you through connecting your account:
 If you signed in with an earlier version, sign out and in again so that Spotyamp
 may read your library.
 
+## Skins
+
+Spotyamp wears classic Winamp skins (`.wsz` files). Drop one on any window, or
+use **Skin** in the menu at the top left, which also lists the ones you have
+added and links to the [Winamp Skin Museum](https://skins.webamp.org).
+
+- Skins have no DEV, ML or VIS buttons. The menu has all three; the skin's own
+  **V** opens the visualiser and the playlist's **LIST** button the media library.
+- In the playlist, **ADD** opens a playlist, **SEL** jumps to a track and **MISC**
+  queues the selected one. **REM**, **AUTO** and the balance slider do nothing.
+- Anything a skin leaves out keeps Spotyamp's own look. Skins' cursors and
+  unusual window shapes aren't used, nor are "modern" (`.wal`) skins.
+
 ## Built-in player
 
 Spotyamp tries this first, so the Spotify app doesn't have to be open. Spotify
@@ -122,9 +135,11 @@ sizes, always-on-top and sign-out are in the menu at the top left.
 `src/main` holds the Electron main process: `auth.js` (PKCE sign-in),
 `spotify.js` (Web API), `player.js` (playback state and commands), `deck.js` (the
 open track list and queue), `windows.js` and `snap.js` (docking windows),
-`builtin.js` and `equaliser.js` (the built-in player and its sound) and `demo.js`
+`skins.js` (reading skin files), `builtin.js` and `equaliser.js` (the built-in player and its sound) and `demo.js`
 (fake API, also used by the tests). `src/renderer` holds a page
-for each window. Run the
+for each window; `skin.js` dresses them in a skin. Run the
 tests with `npm test`.
+
+The positions of the parts of a skin come from [Webamp](https://github.com/captbaritone/webamp).
 
 Not affiliated with Spotify or Winamp.

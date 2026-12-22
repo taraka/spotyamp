@@ -1,0 +1,103 @@
+/* Where things go when a Winamp skin is in use. The pictures come from skin.js. */
+#small-time { display: none; }
+.skinned :is(.ridge, .tb::before) { display: none; }
+.skinned .tb { background: none; box-shadow: none; }
+.skinned .titlebar { position: relative; padding: 0; }
+.skinned .panel { box-shadow: none; }
+
+/* Main window */
+.has-main #main > * { position: absolute; }
+.has-titlebar #main > .titlebar { left: 0; top: 0; width: 275px; }
+.has-main:not(.has-titlebar) #main > .titlebar { left: 0; top: 0; width: 275px; padding: 0 3px 0 6px; background: linear-gradient(135deg, #45455f, #2b2b42); }
+.has-main:not(.has-titlebar) :is(.ridge, .tb::before) { display: block; }
+.has-titlebar #main .tb { position: absolute; top: 3px; }
+.has-titlebar #title { display: none; }
+.has-main #menu { left: 6px; } .has-main #minimise { left: 244px; } .has-main #shade { left: 254px; } .has-main #close { left: 264px; }
+.has-main :is(#lcd, #marquee-box) { background: none; box-shadow: none; }
+.has-main #lcd { left: 24px; top: 26px; width: 76px; height: 33px; }
+.has-main #status-icon { left: 0; top: 2px; }
+.has-main #time { left: 14px; top: 0; }
+.has-main #vis { left: 0; top: 17px; }
+.has-main #marquee-box { left: 111px; top: 24px; }
+.has-main :is(#info, #devices, #library, #visualiser) { display: none; }
+.has-main #clutter { left: 10px; top: 22px; width: 8px; height: 43px; }
+#clutter button { position: absolute; left: 0; width: 8px; height: 7px; }
+#clutter-menu { top: 3px; } #clutter-top { top: 11px; } #clutter-info { top: 18px; } #clutter-size { top: 25px; } #clutter-visualiser { top: 33px; }
+.has-main #mono { left: 212px; top: 41px; width: 27px; height: 12px; }
+.has-main #stereo { left: 239px; top: 41px; width: 29px; height: 12px; }
+.has-main #volume { left: 107px; top: 57px; width: 68px; height: 13px; padding-right: 3px; }
+.has-main #volume:disabled { filter: none; }
+.has-main #balance { left: 177px; top: 57px; width: 38px; height: 13px; }
+.has-main #equaliser { left: 219px; top: 58px; width: 23px; }
+.has-main #playlist { left: 242px; top: 58px; width: 23px; }
+.has-main .btn { top: 88px; width: 23px; height: 18px; }
+.has-main #next { width: 22px; }
+.has-main #eject { left: 136px; top: 89px; width: 22px; height: 16px; }
+.has-main #shuffle { left: 164px; top: 89px; width: 47px; }
+.has-main #repeat { left: 210px; top: 89px; width: 28px; }
+.has-volume #volume::-webkit-slider-thumb, .has-posbar #position, .has-posbar #position::-webkit-slider-thumb,
+.has-cbuttons .btn, .has-shufrep .toggle { box-shadow: none; }
+.has-cbuttons .btn svg, .has-shufrep .toggle > * { display: none; }
+
+/* Main window, collapsed. The buttons are part of the title bar's picture. */
+.has-titlebar .shaded #small-time { display: block; left: 127px; top: 4px; }
+.has-titlebar .shaded .btn { display: block; top: 2px; width: 10px; height: 10px; background: none; box-shadow: none; }
+.has-titlebar .shaded .btn svg { display: none; }
+.has-titlebar .shaded #previous { left: 169px; width: 7px; } .has-titlebar .shaded #play { left: 176px; }
+.has-titlebar .shaded #pause { left: 186px; width: 9px; } .has-titlebar .shaded #stop { left: 195px; width: 9px; }
+.has-titlebar .shaded #next { left: 204px; } .has-titlebar .shaded #eject { left: 215px; }
+.has-titlebar .shaded #position { display: block; left: 226px; top: 4px; width: 17px; height: 7px; box-shadow: none; }
+.has-titlebar .shaded #position::-webkit-slider-thumb { width: 3px; height: 7px; box-shadow: none; }
+
+/* Equaliser */
+.has-eqmain .titlebar canvas, .has-eqmain #sliders canvas, .has-eqmain .toggle > * { display: none; }
+.has-eqmain #close { position: absolute; left: 264px; top: 3px; }
+.has-eqmain :is(.row > *, #sliders div) { position: absolute; margin: 0; }
+.has-eqmain .toggle { top: 18px; box-shadow: none; }
+.has-eqmain #on { left: 14px; width: 26px; }
+.has-eqmain #auto { left: 40px; top: 18px; width: 32px; height: 12px; }
+.has-eqmain #presets { left: 217px; width: 44px; }
+.has-eqmain .inset { left: 86px; top: 17px; background: none; box-shadow: none; }
+.has-eqmain #sliders div { left: calc(60px + var(--column) * 18px); top: 38px; width: 14px; }
+.has-eqmain #sliders div:first-child { left: 21px; }
+.has-eqmain #sliders input { width: 14px; height: 63px; padding: 0 1px; }
+.has-eqmain #sliders input::-webkit-slider-thumb { box-shadow: none; }
+
+/* Playlist */
+.has-pledit body, .has-gen body { background: var(--screen); }
+:is(.has-pledit, .has-gen) .titlebar { height: 20px; }
+:is(.has-pledit, .has-gen) #close { position: absolute; right: 2px; top: 3px; }
+:is(.has-pledit, .has-gen) .screen { background: var(--screen); box-shadow: none; }
+:is(.has-pledit, .has-gen) :is(.list .note, .list li.missing, .list li.heading, .dialog p, #setup h1) { color: inherit; }
+:is(.has-pledit, .has-gen) .list li.missing { opacity: .5; }
+:is(.has-pledit, .has-gen) :is(.dialog, input:not([type=range])) { background: var(--screen); }
+:is(.has-pledit, .has-gen) ::placeholder { color: inherit; opacity: .6; }
+:is(.has-pledit, .has-gen) #grip { right: 0; bottom: 0; width: 20px; height: 20px; background: none; clip-path: none; }
+.has-pledit .titlebar::before { content: ''; position: absolute; left: calc(50% - 50px); width: 100px; height: 20px; }
+.has-pledit .titlebar canvas { display: none; }
+.has-pledit .screen { margin: 0 20px 0 12px; }
+.has-pledit #tracks::-webkit-scrollbar { display: none; }
+#scroll { position: absolute; right: 7px; top: 20px; bottom: 38px; width: 8px; }
+#scroll i { position: absolute; width: 8px; height: 18px; }
+.has-pledit footer { position: relative; height: 38px; }
+.has-pledit footer > * { position: absolute; }
+.has-pledit footer > button { top: 8px; width: 22px; height: 18px; padding: 0; background: none; box-shadow: none; font-size: 0; }
+.has-pledit #open { left: 14px; } .has-pledit #jump { left: 72px; } .has-pledit #queue { left: 101px; } .has-pledit footer #library { right: 22px; }
+.has-pledit footer .inset { right: 53px; top: 7px; width: 90px; background: none; box-shadow: none; }
+.has-pledit #transport { right: 87px; top: 22px; width: 60px; height: 10px; display: flex; }
+#transport button { width: 10px; height: 10px; }
+.has-pledit #small-time { display: block; right: 58px; top: 23px; }
+
+/* Library and visualiser */
+.has-gen .pane { padding: 0 8px 14px 11px; }
+.has-gen .pane::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; }
+.has-gen .titlebar { margin: 0 -8px 0 -11px; justify-content: center; }
+.has-gen .screen { margin: 0; }
+.has-gen :is(#search, nav) { margin: 3px 3px 1px; }
+.has-gen footer { padding: 0 4px; }
+.has-gen footer .inset { background: none; box-shadow: none; }
+.has-gen ::-webkit-scrollbar-track { background: transparent; }
+.has-gen #grip { z-index: 1; }
+.has-gen #listen { position: absolute; left: 26px; top: 3px; margin: 0; }
+.has-gen .fullscreen .pane { padding: 0; }
+.has-gen .fullscreen .pane::after { display: none; }

@@ -2,6 +2,7 @@
 import { $, call, formatTime, handleKeys, label, LCD_GREEN, on, paintLettering, run } from './common.js';
 import { List } from './list.js';
 import { Surface } from './pixels.js';
+import { skin } from './skin.js';
 
 const HEADINGS = { track: 'Songs', album: 'Albums', playlist: 'Playlists' };
 const NAMES = { liked: 'Liked songs' };
@@ -94,7 +95,7 @@ function paint() {
   paintLettering();
   summary.resize(summary.canvas.parentElement.clientWidth);
   summary.clear();
-  if (total) summary.text(`${total} ${total === 1 ? 'ITEM' : 'ITEMS'}`, 3, 3, LCD_GREEN);
+  if (total) summary.text(`${total} ${total === 1 ? 'ITEM' : 'ITEMS'}`, 3, 3, skin?.playlist.normal ?? LCD_GREEN);
 }
 
 function enqueue() {

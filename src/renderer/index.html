@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <title>Spotyamp</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="skin.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -24,13 +25,23 @@
   </div>
   <div class="inset" id="marquee-box"><canvas id="marquee"></canvas></div>
   <canvas id="info"></canvas>
+  <canvas id="small-time"></canvas>
+  <div id="clutter" class="skin-only">
+    <button id="clutter-menu" title="Menu"></button>
+    <button id="clutter-top" title="Always on top"></button>
+    <button id="clutter-info" title="Show track in Spotify"></button>
+    <button id="clutter-size" title="Double size (Ctrl+D)"></button>
+    <button id="clutter-visualiser" data-window="visualiser" title="Visualiser"></button>
+  </div>
+  <i id="mono" class="skin-only"></i><i id="stereo" class="skin-only"></i>
+  <i id="balance" class="skin-only"></i>
 
   <input id="volume" type="range" min="0" max="100" value="100" title="Volume" aria-label="Volume">
   <button id="devices" class="toggle" title="Choose where Spotify plays"><i class="led"></i><canvas data-text="DEV"></canvas></button>
-  <button id="equaliser" class="toggle" data-window title="Equaliser"><i class="led"></i><canvas data-text="EQ"></canvas></button>
-  <button id="playlist" class="toggle" data-window title="Playlist"><i class="led"></i><canvas data-text="PL"></canvas></button>
-  <button id="library" class="toggle" data-window title="Media library"><i class="led"></i><canvas data-text="ML"></canvas></button>
-  <button id="visualiser" class="toggle" data-window title="Visualiser"><i class="led"></i><canvas data-text="VIS"></canvas></button>
+  <button id="equaliser" class="toggle" data-window="equaliser" title="Equaliser"><i class="led"></i><canvas data-text="EQ"></canvas></button>
+  <button id="playlist" class="toggle" data-window="playlist" title="Playlist"><i class="led"></i><canvas data-text="PL"></canvas></button>
+  <button id="library" class="toggle" data-window="library" title="Media library"><i class="led"></i><canvas data-text="ML"></canvas></button>
+  <button id="visualiser" class="toggle" data-window="visualiser" title="Visualiser"><i class="led"></i><canvas data-text="VIS"></canvas></button>
   <input id="position" type="range" min="0" max="1000" value="0" title="Seek" aria-label="Seek">
 
   <button id="previous" class="btn" title="Previous (Z)"><svg viewBox="0 0 11 9"><path d="M1 1h2v7H1zM9 1v7L5 4.5zM5.5 1v7L2 4.5z"/></svg></button>

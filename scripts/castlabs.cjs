@@ -8,6 +8,7 @@
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const { electronVersion: VERSION, electronDownload: { mirror: MIRROR } } = require('../package.json').build;
 // From checksums.json in the castlabs release; update along with
@@ -62,8 +63,9 @@ async function download() {
   console.log(`Downloading castlabs Electron ${VERSION}...`);
   // Borrow the tools that Electron installs itself with.
   const electron = path.dirname(require.resolve('electron/package.json'));
-  const tool = (name) => require(require.resolve(name, { paths: [electron] }));
-  const zip = await tool('@electron/get').downloadArtifact({
+  // import() rather than require(), which can't load them before Node 22.12.
+  const tool = (name) => import(pathToFileURL(require.resolve(name, { paths: [electron] })));
+  const zip = await (await tool('@electron/get')).downloadArtifact({
     version: VERSION,
     artifactName: 'electron',
     platform: process.platform,
@@ -72,7 +74,7 @@ async function download() {
     checksums: { [`electron-v${VERSION}-${target}.zip`]: CHECKSUMS[target] },
   });
   fs.rmSync(DIST, { recursive: true, force: true });
-  await tool('@electron-internal/extract-zip').extract(zip, { dir: DIST });
+  await (await tool('@electron-internal/extract-zip')).extract(zip, { dir: DIST });
 }
 
 async function ensureInstalled() {

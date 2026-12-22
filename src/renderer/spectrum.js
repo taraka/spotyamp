@@ -12,6 +12,8 @@ export class Spectrum {
   levels = new Array(BARS).fill(0);
   peaks = new Array(BARS).fill(0);
 
+  colours = null; // a skin's, as listed in viscolor.txt
+
   constructor(surface) { this.surface = surface; }
 
   // `sound` is optional: { bars, wave } from a Listener.
@@ -19,9 +21,11 @@ export class Spectrum {
     const s = this.surface;
     s.clear();
     if (mode === 'off') return;
+    const dots = this.colours?.[1] ?? '#1c2c3c';
+    if (this.colours) s.rect(0, 0, WIDTH, HEIGHT, this.colours[0]);
     for (let x = 0; x < WIDTH; x += 2) {
-      s.rect(x, HEIGHT - 1, 1, 1, '#1c2c3c');
-      if (x % 8 === 0) for (let y = 1; y < HEIGHT; y += 4) s.rect(x, y, 1, 1, '#1c2c3c');
+      s.rect(x, HEIGHT - 1, 1, 1, dots);
+      if (x % 8 === 0) for (let y = 1; y < HEIGHT; y += 4) s.rect(x, y, 1, 1, dots);
     }
     if (mode === 'bars') this.#bars(s, playing, t, sound?.bars);
     else this.#scope(s, playing, t, sound?.wave);
@@ -37,9 +41,9 @@ export class Spectrum {
       this.levels[i] = Math.min(HEIGHT, Math.max(target, this.levels[i] - 1.2));
       this.peaks[i] = Math.max(this.levels[i], this.peaks[i] - 0.3);
       const height = Math.round(this.levels[i]);
-      for (let y = 0; y < height; y++) s.rect(i * 4, HEIGHT - 1 - y, 3, 1, `hsl(${120 - y * 7.5} 90% 45%)`);
+      for (let y = 0; y < height; y++) s.rect(i * 4, HEIGHT - 1 - y, 3, 1, this.colours?.[17 - y] ?? `hsl(${120 - y * 7.5} 90% 45%)`);
       const peak = Math.round(this.peaks[i]);
-      if (peak > 0) s.rect(i * 4, Math.max(0, HEIGHT - 1 - peak), 3, 1, '#a8a8b8');
+      if (peak > 0) s.rect(i * 4, Math.max(0, HEIGHT - 1 - peak), 3, 1, this.colours?.[23] ?? '#a8a8b8');
     }
   }
 
@@ -50,7 +54,7 @@ export class Spectrum {
       const invented = Math.sin(x / 5 + t / 70) * Math.sin(t / 400 + x / 30) + 0.5 * Math.sin(x / 2.3 - t / 50);
       const y = Math.round(HEIGHT / 2 + (wave ? (wave[x * 8] / loudest) * 6 : playing ? invented * 4.5 : 0));
       const from = last ?? y;
-      s.rect(x, Math.min(y, from), 1, Math.abs(y - from) + 1, '#e0ffe0');
+      s.rect(x, Math.min(y, from), 1, Math.abs(y - from) + 1, this.colours?.[18] ?? '#e0ffe0');
       last = y;
     }
   }
