@@ -82,6 +82,8 @@ export function createDemoFetch() {
     }
     const albumMatch = route.match(/^GET \/albums\/(\w+)\/tracks$/);
     if (albumMatch) return reply(page(albums.find((a) => a.id === albumMatch[1]).songs, url));
+    const album = albums.find((a) => route === `GET /albums/${a.id}`);
+    if (album) return reply(albumEntry(album));
     switch (route) {
       case 'GET /me/playlists':
         return reply(page(playlists.map(playlistEntry), url));

@@ -41,6 +41,8 @@ The first start walks you through connecting your account:
   takes everything docked to it along.
 - **Media library:** your playlists, saved albums and liked songs, plus search.
   Double-click to play. Playing a song also lines up the songs after it, up to 100.
+- **Play from anywhere:** start something in the Spotify app and the playlist
+  window shows it: the whole playlist or album, or else what's coming up.
 - **Queue:** select a song in the playlist or library and press Q. Queued songs
   are numbered in the playlist. Spotify offers no way to take one out again.
 - **Visualiser:** click for the next effect, double-click or F for full screen.

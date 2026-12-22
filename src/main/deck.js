@@ -1,5 +1,6 @@
 // The open track list: a playlist, an album, or tracks picked in the library.
 import { EventEmitter } from 'node:events';
+import { parsePlaylistId } from './spotify.js';
 
 const MAX_URIS = 100; // how many loose tracks to hand Spotify in one go
 
@@ -8,8 +9,14 @@ const sameTrack = (row, track) => Boolean(track && row?.uri
 
 export class Deck extends EventEmitter {
   #loadId = 0;
+  #opening = 0; // the #loadId of a list the user is opening
   #seen = null; // the track and context last matched against the list
-  list = null; // { name, uri, readable, tracks }; uri is null for loose tracks
+  #followed = null; // the same, last considered by #follow()
+  #context; // the context that #follow() last saw playing
+  #wasQueued = false; // whether the current track came from our queue
+  // { name, uri, readable, tracks }; uri is null for loose tracks. `queue` marks
+  // Spotify's play queue, `followed` a list that the user didn't open here.
+  list = null;
   selected = -1;
   current = -1;
   #lastCurrent = -1;
@@ -52,8 +59,14 @@ export class Deck extends EventEmitter {
 
   async #open(load, { autoplay = true } = {}) {
     const id = ++this.#loadId;
+    this.#opening = id;
     this.emit('status', 'Loading...');
-    const list = await load();
+    let list;
+    try {
+      list = await load();
+    } finally {
+      if (this.#opening === id) this.#opening = 0;
+    }
     if (id !== this.#loadId) return; // another list was opened meanwhile
     this.#show(list);
     this.emit('status', list.name);
@@ -102,6 +115,8 @@ export class Deck extends EventEmitter {
   async playAt(index) {
     const track = this.list?.tracks[index];
     if (!track?.uri) return;
+    // Spotify can't jump to a track in most of the contexts shown as a queue.
+    if (this.list.queue) this.#show({ ...this.list, uri: null });
     if (this.list.uri) {
       await this.player.playPlaylist(this.list, track);
     } else {
@@ -116,6 +131,7 @@ export class Deck extends EventEmitter {
     this.queued.push(track);
     this.emit('cursor', this.cursor);
     this.emit('status', `Queued: ${track.title}`);
+    if (this.list?.queue) this.#refreshUpcoming().catch(() => {});
   }
 
   // ---- Following playback
@@ -123,13 +139,46 @@ export class Deck extends EventEmitter {
   #onState() {
     const { track, contextUri } = this.player.state;
     const key = `${track?.uri} ${contextUri}`;
-    if (key === this.#seen) return;
+    if (key !== this.#seen) this.#onTrack(key);
+    this.#follow(key).catch(() => { this.#context = undefined; }); // retried on the next track
+  }
+
+  #onTrack(key) {
+    const { track } = this.player.state;
     this.#seen = key;
     const played = this.queued.findIndex((q) => sameTrack(q, track));
+    this.#wasQueued = played >= 0;
     if (played >= 0) this.queued.splice(0, played + 1);
     this.#locate();
     this.emit('cursor', this.cursor);
     this.#refreshUpcoming().catch(() => {}); // cosmetic, and retried on the next track
+  }
+
+  // Shows what's playing when it was started elsewhere, such as in the Spotify app.
+  async #follow(key) {
+    const { playing, track, contextUri } = this.player.state;
+    if (!playing || !track || key === this.#followed || this.#opening || this.player.settling) return;
+    this.#followed = key;
+    const changed = contextUri !== this.#context;
+    this.#context = contextUri;
+    if (contextUri === this.list?.uri) {
+      // Loose tracks have no context, so check that this is one of them.
+      if (contextUri || this.current >= 0 || this.#wasQueued || this.list.queue) return;
+    } else if (this.list && !changed) {
+      return; // the user has opened something else since
+    }
+    const id = ++this.#loadId;
+    let list = await this.#loadContext(contextUri);
+    if (!list.readable) list = { ...list, tracks: await this.player.queue() };
+    if (id === this.#loadId) this.#show({ ...list, uri: contextUri, followed: true });
+  }
+
+  async #loadContext(uri) {
+    const playlist = uri && parsePlaylistId(uri);
+    if (playlist) return this.client.loadPlaylist(playlist);
+    const album = uri?.match(/^spotify:album:(\w+)$/)?.[1];
+    if (album) return this.client.loadAlbum(album);
+    return { name: uri?.endsWith(':collection') ? 'Liked Songs' : 'Play queue', readable: false, queue: true };
   }
 
   #locate() {
@@ -143,11 +192,11 @@ export class Deck extends EventEmitter {
     if (this.current >= 0) this.#lastCurrent = this.current;
   }
 
-  // Lists we may not read show what's playing and what's next instead.
+  // Lists we can't read show what's playing and what's next instead.
   async #refreshUpcoming() {
     const { list } = this;
     if (!list || list.readable || this.player.state.contextUri !== list.uri) return;
     const tracks = await this.player.queue();
-    if (this.list === list) this.#show({ ...list, tracks });
+    if (this.list === list) this.#show({ ...list, tracks, followed: true });
   }
 }

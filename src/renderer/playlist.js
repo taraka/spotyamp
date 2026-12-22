@@ -18,6 +18,7 @@ const tracks = new List($('tracks'), {
 
 function noteFor() {
   if (!list) return 'Click Open to choose a playlist.';
+  if (list.queue) return list.tracks.length ? null : 'Nothing is coming up.';
   if (!list.readable) {
     return list.tracks.length ? 'Showing what is coming up: Spotify only lets apps list playlists you own or collaborate on.'
       : 'Spotify only lets apps list playlists you own or collaborate on. Press Play to hear this one; upcoming tracks appear here.';
@@ -26,9 +27,10 @@ function noteFor() {
 }
 
 function showList(next) {
+  // Don't close the dialog on someone just because the music moved on.
+  if (next && !(next.followed && list)) $('open-dialog').hidden = true;
   list = next;
   tracks.set(list?.tracks ?? [], noteFor());
-  if (list) $('open-dialog').hidden = true;
   showCursor(cursor);
 }
 

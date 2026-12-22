@@ -88,6 +88,55 @@ test('an unlistable playlist shows what is coming up', async () => {
   assert.equal(deck.cursor.total, null);
 });
 
+// Plays something as the Spotify app would, then lets the deck notice.
+const elsewhere = async ({ api, player }, body) => {
+  await api.fetch('https://api.spotify.com/v1/me/player/play', { method: 'PUT', body: JSON.stringify(body) });
+  await player.poll();
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+};
+
+test('music started in the Spotify app shows up in the list', async () => {
+  const setUp = setup();
+  const { api, client, deck, player, lastPlay } = setUp;
+  await elsewhere(setUp, { context_uri: `spotify:playlist:${api.playlistIds[0]}`, offset: { position: 3 } });
+  assert.deepEqual([deck.list.name, deck.current, deck.cursor.total], ['Late Night 1999', 3, 12]);
+
+  const [album] = (await client.savedAlbums()).items;
+  await elsewhere(setUp, { context_uri: `spotify:album:${album.id}` });
+  assert.deepEqual([deck.list.name, deck.current], [album.name, 0]);
+
+  await elsewhere(setUp, { context_uri: `spotify:playlist:${api.playlistIds[2]}` });
+  assert.deepEqual([deck.list.readable, deck.list.tracks.length], [false, 6]);
+
+  const uris = (await client.likedTracks()).items.map((t) => t.uri);
+  await elsewhere(setUp, { uris });
+  assert.deepEqual([deck.list.name, deck.list.tracks.length, deck.current], ['Play queue', 12, 0]);
+  await player.next();
+  await elsewhere(setUp, undefined);
+  assert.deepEqual([deck.list.tracks.length, deck.list.tracks[0].uri], [11, uris[1]]);
+  await deck.playAt(2);
+  assert.deepEqual(lastPlay().uris, uris.slice(3));
+});
+
+test('a list opened here is not replaced by what was playing before', async (t) => {
+  const setUp = setup();
+  const { api, client, deck, player } = setUp;
+  const old = { context_uri: `spotify:playlist:${api.playlistIds[0]}` };
+  await elsewhere(setUp, old);
+  const { items } = await client.likedTracks();
+  await deck.openTracks('Liked', items, 0);
+  await elsewhere(setUp, old); // Spotify hasn't caught up yet
+  assert.equal(deck.list.name, 'Liked');
+  t.mock.method(Date, 'now', ((now) => () => now() + 10_000)(Date.now));
+  await elsewhere(setUp, undefined);
+  assert.equal(deck.list.name, 'Late Night 1999', 'it really is what is playing');
+
+  await deck.openPlaylist(api.playlistIds[1], 'LAN Party', { autoplay: false });
+  await player.next();
+  await elsewhere(setUp, undefined);
+  assert.equal(deck.list.name, 'LAN Party', 'only a change of music takes over');
+});
+
 test('search copes with nulls and labels each kind of result', async () => {
   const { client } = setup();
   const types = new Set((await client.search('a')).map((r) => r.type));
