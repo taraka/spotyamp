@@ -1,5 +1,5 @@
 // The playlist window: the open track list, plus the open and sign-in forms.
-import { $, call, drawText, formatTime, handleKeys, label, on, paintLettering, positionOf, run } from './common.js';
+import { $, call, drawText, formatTime, handleKeys, label, on, paintLettering, positionOf, run, setUpNewPlaylist } from './common.js';
 import { List } from './list.js';
 import { Surface } from './pixels.js';
 import { drawSmallTime, skin } from './skin.js';
@@ -15,6 +15,7 @@ const tracks = new List($('tracks'), {
   }),
   onOpen: (_track, index) => run('playAt', index),
   onSelect: (index) => run('select', index),
+  onMenu: (track) => { if (track.uri) run('showItemMenu', { type: 'track', ...track }); },
 });
 
 function noteFor() {
@@ -189,6 +190,7 @@ const enqueue = () => run('enqueue', tracks.selectedRow);
 $('open').addEventListener('click', () => run('showOpenDialog'));
 $('jump').addEventListener('click', () => run('showFind'));
 $('queue').addEventListener('click', enqueue);
+setUpNewPlaylist(() => $('tracks').focus());
 handleKeys({
   ...tracks.keys,
   q: enqueue,
@@ -204,6 +206,7 @@ on('cursor', showCursor);
 on('signed-in', applySignedIn);
 on('open-dialog', showOpenDialog);
 on('find', showFind);
+on('open-selected', () => tracks.open());
 window.addEventListener('resize', paint);
 
 $('copy-uri').textContent = redirectUri;

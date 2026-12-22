@@ -42,7 +42,12 @@ The first start walks you through connecting your account:
 - **Equaliser:** ten bands, a preamp and presets. It only changes music played by
   the [built-in player](#built-in-player), not by the Spotify app.
 - **Media library:** your playlists, saved albums and liked songs, plus search.
-  Double-click to play. Playing a song also lines up the songs after it, up to 100.
+  Double-click a song to play it and the songs after it, up to 100, or an artist
+  to see their songs and albums.
+- **Radio:** select a song or an artist in the library and press R, or right-click
+  one there or in the playlist. See [the limits](#limits-set-by-spotify).
+- **Add to a playlist:** right-click a song, an album or an artist, or press A in
+  the library. An artist adds up to ten of their songs.
 - **Play from anywhere:** start something in the Spotify app and the playlist
   window shows it: the whole playlist or album, or else what's coming up.
 - **Queue:** select a song in the playlist or library and press Q. Queued songs
@@ -58,7 +63,7 @@ The first start walks you through connecting your account:
   built app if it is refused.
 
 If you signed in with an earlier version, sign out and in again so that Spotyamp
-may read your library.
+may read your library and add to your playlists.
 
 ## Skins
 
@@ -127,6 +132,9 @@ sizes, always-on-top and sign-out are in the menu at the top left.
 
 - Apps may only **list** playlists you own or collaborate on. Others still play;
   Spotyamp then shows the upcoming queue instead of the full list.
+- Apps can't use Spotify's own radio. Spotyamp makes one of up to 50 songs from the
+  artist's songs, their genres, the people they record with, compilations and other
+  people's playlists, as far as Spotify allows. How well it fits varies.
 - Apps get no access to the audio of the Spotify app, so the equaliser doesn't
   affect it, and the visuals are decorative unless you turn on *Listen*.
 
@@ -135,7 +143,7 @@ sizes, always-on-top and sign-out are in the menu at the top left.
 `src/main` holds the Electron main process: `auth.js` (PKCE sign-in),
 `spotify.js` (Web API), `player.js` (playback state and commands), `deck.js` (the
 open track list and queue), `windows.js` and `snap.js` (docking windows),
-`skins.js` (reading skin files), `builtin.js` and `equaliser.js` (the built-in player and its sound) and `demo.js`
+`radio.js` (choosing songs), `skins.js` (reading skin files), `builtin.js` and `equaliser.js` (the built-in player and its sound) and `demo.js`
 (fake API, also used by the tests). `src/renderer` holds a page
 for each window; `skin.js` dresses them in a skin. Run the
 tests with `npm test`.

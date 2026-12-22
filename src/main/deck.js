@@ -57,6 +57,14 @@ export class Deck extends EventEmitter {
     await this.playAt(index);
   }
 
+  // Shows tracks that have just been added to a playlist, if it is open.
+  added(id, tracks) {
+    const { list } = this;
+    if (list?.uri !== `spotify:playlist:${id}` || !list.readable) return;
+    const start = list.tracks.length;
+    this.#show({ ...list, tracks: [...list.tracks, ...tracks.map((t, i) => ({ ...t, index: start + i }))], followed: true });
+  }
+
   async #open(load, { autoplay = true } = {}) {
     const id = ++this.#loadId;
     this.#opening = id;

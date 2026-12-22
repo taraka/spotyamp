@@ -93,7 +93,10 @@
 .has-gen .pane::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; }
 .has-gen .titlebar { margin: 0 -8px 0 -11px; justify-content: center; }
 .has-gen .screen { margin: 0; }
-.has-gen :is(#search, nav) { margin: 3px 3px 1px; }
+.has-gen #search { margin: 3px 3px 1px; }
+.has-gen #browser { margin: 2px 3px; }
+.has-gen #browser .screen { background: var(--screen); box-shadow: 0 0 0 1px color-mix(in srgb, var(--lcd) 40%, transparent); }
+.has-gen nav h2 { color: inherit; opacity: .7; }
 .has-gen footer { padding: 0 4px; }
 .has-gen footer .inset { background: none; box-shadow: none; }
 .has-gen ::-webkit-scrollbar-track { background: transparent; }

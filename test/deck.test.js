@@ -140,5 +140,5 @@ test('a list opened here is not replaced by what was playing before', async (t) 
 test('search copes with nulls and labels each kind of result', async () => {
   const { client } = setup();
   const types = new Set((await client.search('a')).map((r) => r.type));
-  assert.deepEqual([...types], ['track', 'album', 'playlist']);
+  assert.deepEqual([...types], ['artist', 'track', 'album', 'playlist']);
 });

@@ -10,7 +10,7 @@ const KINDS = {
   main: { page: 'index.html', title: 'Spotyamp', width: 275, height: 116, fixed: true },
   equaliser: { page: 'equaliser.html', title: 'Equaliser', width: 275, height: 116, fixed: true, sides: ['below', 'right', 'left'] },
   playlist: { page: 'playlist.html', title: 'Playlist', width: 275, height: 232, sides: ['below', 'right', 'left'] },
-  library: { page: 'library.html', title: 'Media Library', width: 275, height: 348, sides: ['right', 'left', 'below'] },
+  library: { page: 'library.html', title: 'Media Library', width: 400, height: 348, sides: ['right', 'left', 'below'] },
   visualiser: { page: 'visualiser.html', title: 'Visualiser', width: 275, height: 232, sides: ['left', 'right', 'below'] },
 };
 const MIN = { width: 275, height: 116 };

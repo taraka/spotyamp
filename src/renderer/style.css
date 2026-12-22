@@ -127,7 +127,7 @@ input:not([type=range]) {
 }
 input:focus { border-color: var(--gold); }
 ::placeholder { color: #4f8a4f; }
-#find { position: absolute; left: 0; right: 8px; bottom: 0; }
+.prompt { position: absolute; left: 0; right: 8px; bottom: 0; }
 #open-dialog { display: flex; flex-direction: column; gap: 4px; }
 #open-form { display: flex; gap: 4px; }
 #playlists { flex: 1; min-height: 0; overflow-y: auto; list-style: none; }
@@ -142,8 +142,22 @@ input:focus { border-color: var(--gold); }
 #setup #setup-message { color: #ffb060; }
 
 /* Media library */
-#search, nav { display: flex; gap: 4px; margin: 3px 7px 1px; }
-nav .on { background: linear-gradient(#e2cf8c, #a28a44); }
+#search { display: flex; gap: 4px; margin: 3px 7px 1px; }
+#browser { flex: 1; min-height: 0; display: flex; gap: 4px; margin: 2px 7px; }
+#browser .screen { position: relative; display: flex; flex-direction: column; min-width: 0; background: #000; box-shadow: -1px -1px var(--dark), 1px 1px var(--light); }
+#browser nav { flex: 0 0 78px; overflow-y: auto; }
+#browser nav + .screen { flex: 1; }
+nav h2 { padding: 2px 3px 0; font-size: 7px; font-weight: normal; color: var(--gold); }
+nav button { flex: none; height: 11px; padding: 0 3px 0 9px; line-height: 11px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+nav button.on { background: var(--selected, #0000c6); }
+nav button:focus-visible { outline: 1px dotted; outline-offset: -1px; }
+#columns { flex: none; display: flex; gap: 6px; height: 11px; padding: 0 11px 0 3px; line-height: 11px; font-size: 7px; color: #20202e; background: linear-gradient(#c3c3cf, #8f8fa3); }
+#items { flex: 1; min-height: 0; }
+:is(#columns, #items li:not(.heading, .note)) span { overflow: hidden; text-overflow: ellipsis; }
+:is(#columns, #items li:not(.heading, .note)) span:first-child { flex: 2 0 0; }
+:is(#columns, #items li:not(.heading, .note)) span:nth-child(2) { flex: 3 0 0; }
+:is(#columns, #items li:not(.heading, .note)) span:last-child { flex: 0 0 26px; text-align: right; }
+#items span:nth-child(2):empty, #items span:nth-child(2):empty + span { display: none; } /* artists */
 
 /* Visualiser */
 #canvas { width: 100%; height: 100%; }
