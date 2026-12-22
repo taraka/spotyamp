@@ -4,7 +4,7 @@ import path from 'node:path';
 const DEFAULTS = {
   clientId: '', scale: 2, alwaysOnTop: false, showRemaining: false, visualiser: 'bars', lastPlaylist: null,
   windows: { playlist: { open: true } },
-  builtInPlayer: false, scope: '', listening: false,
+  preferBuiltIn: true, scope: '', listening: false,
 };
 
 // JSON settings. The refresh token is only written to disk encrypted by the OS
@@ -15,13 +15,14 @@ export class Settings {
   constructor(file, safeStorage) {
     this.file = file;
     this.safeStorage = safeStorage;
-    this.values = { ...DEFAULTS };
+    // Only what has been chosen, so that defaults can change between versions.
+    this.values = {};
     try {
-      Object.assign(this.values, JSON.parse(fs.readFileSync(file, 'utf8')));
+      this.values = { ...JSON.parse(fs.readFileSync(file, 'utf8')) };
     } catch { /* first run or unreadable file: use the defaults */ }
   }
 
-  get(key) { return this.values[key]; }
+  get(key) { return this.values[key] ?? DEFAULTS[key]; }
 
   set(key, value) {
     this.values[key] = value;

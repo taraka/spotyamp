@@ -1,0 +1,8 @@
+{
+  "name": "spotyamp-installer",
+  "description": "The tool that builds Spotyamp's installers, kept apart so that running the app doesn't need it",
+  "private": true,
+  "devDependencies": {
+    "electron-builder": "^26.18.0"
+  }
+}

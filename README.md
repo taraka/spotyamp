@@ -4,14 +4,15 @@ A classic-style desktop player for Spotify playlists, for Windows and macOS.
 
 ![Spotyamp's visualiser, player, playlist and media library](docs/screenshot.png)
 
-Spotyamp is a remote control with a retro face: it picks the playlist and drives
-playback, while the official Spotify app produces the sound (through Spotify
-Connect). If Spotify isn't running, Spotyamp starts it.
+It plays music itself where it can, which takes [some setup](#built-in-player).
+Otherwise it drives the official Spotify app through Spotify Connect, starting
+it if necessary.
 
 ## You need
 
 - Spotify **Premium** (Spotify requires it for playback control)
-- The [Spotify desktop app](https://www.spotify.com/download), signed in
+- The [Spotify desktop app](https://www.spotify.com/download), signed in, unless
+  you set up the built-in player
 - [Node.js](https://nodejs.org) 22 or later, to run from source
 
 ## Run
@@ -53,22 +54,23 @@ The first start walks you through connecting your account:
 If you signed in with an earlier version, sign out and in again so that Spotyamp
 may read your library.
 
-## Built-in player (experimental)
+## Built-in player
 
-Plays inside Spotyamp, so the Spotify app doesn't have to be open. Spotify
-doesn't officially support this in Electron, so it may not work. Spotyamp's
-copy of Electron has to be signed before Spotify will serve it music:
+Spotyamp tries this first, so the Spotify app doesn't have to be open. Spotify
+doesn't officially support it in Electron, so it may not work. Spotyamp's copy of
+Electron has to be signed before Spotify will serve it music:
 
 1. Install Python 3.7 or later, then `python3 -m pip install castlabs-evs`
    (on Windows, `py -3` instead of `python3`).
 2. Create a free castlabs account: `python3 -m castlabs_evs.account signup`.
 3. Run `npm run vmp-sign`. Repeat this if the `castlabs` folder is deleted or
    Spotyamp moves to a newer Electron.
-4. Run `npm start` and tick **DEV > Built-in player (experimental)**. If you
-   signed in with an earlier version, sign out and in again first.
+4. Run `npm start`. If you signed in with an earlier version, sign out and in
+   again first.
 
-If it fails, the reason is shown in the title display and the DEV menu, and
-Spotyamp goes back to using the Spotify app. `npm start` prints more detail.
+If it fails, Spotyamp carries on in the Spotify app and shows the reason in the
+DEV menu. Untick **Built-in player** there to always use the Spotify app, or
+untick and tick it to try again. `npm start` prints more detail.
 
 ## Build installers
 
@@ -77,7 +79,8 @@ npm run dist:win   # dist/*.exe, on Windows
 npm run dist:mac   # dist/*.dmg, on a Mac
 ```
 
-The *Build* GitHub Action does both and attaches the installers to the run. They
+These first install electron-builder into `installer/`, so that running the app
+doesn't need it. The *Build* GitHub Action does both and attaches the installers to the run. They
 aren't code-signed with a paid certificate, so Windows SmartScreen and macOS
 Gatekeeper will warn on first launch.
 
@@ -109,7 +112,7 @@ sizes, always-on-top and sign-out are in the menu at the top left.
 `src/main` holds the Electron main process: `auth.js` (PKCE sign-in),
 `spotify.js` (Web API), `player.js` (playback state and commands), `deck.js` (the
 open track list and queue), `windows.js` and `snap.js` (docking windows),
-`builtin.js` (the experimental built-in player) and `demo.js`
+`builtin.js` (the built-in player) and `demo.js`
 (fake API, also used by the tests). `src/renderer` holds a page
 for each window. Run the
 tests with `npm test`.

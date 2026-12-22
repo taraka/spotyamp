@@ -50,7 +50,7 @@ const signOut = () => {
 };
 
 function setBuiltIn(enabled) {
-  settings.set('builtInPlayer', enabled);
+  settings.set('preferBuiltIn', enabled);
   player.preferredDeviceId = null;
   builtIn.setEnabled(enabled);
 }
@@ -60,7 +60,7 @@ async function deviceMenu() {
   if (!builtIn) return items;
   return [
     {
-      label: 'Built-in player (experimental)',
+      label: 'Built-in player',
       type: 'checkbox',
       checked: builtIn.enabled,
       click: ({ checked }) => setBuiltIn(checked),
@@ -167,7 +167,7 @@ const handlers = {
     if (!/^[0-9a-f]{32}$/i.test(id)) throw new Error('A Client ID is 32 letters and digits');
     await auth.login(id);
     player.start();
-    builtIn?.setEnabled(settings.get('builtInPlayer'));
+    builtIn?.setEnabled(settings.get('preferBuiltIn'));
     windows.broadcast('signed-in', true);
     showOpenDialog();
   },
@@ -295,7 +295,13 @@ if (!app.requestSingleInstanceLock()) {
     const openExternal = (url) => shell.openExternal(url);
     auth = demo ? demoAuth : new Auth({ store: settings, openExternal });
     client = new SpotifyClient({ auth, fetch: demo ? createDemoFetch().fetch : undefined });
-    if (!demo) builtIn = new BuiltInPlayer({ auth, onStatus: showStatus });
+    if (!demo) {
+      builtIn = new BuiltInPlayer({
+        auth,
+        onStatus: showStatus,
+        onFailure: (id) => player.deviceFailed(id).catch((err) => showStatus(err.message)),
+      });
+    }
     player = new Player({
       client,
       builtIn,
@@ -322,7 +328,7 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     player.start();
-    builtIn?.setEnabled(settings.get('builtInPlayer'));
+    builtIn?.setEnabled(settings.get('preferBuiltIn'));
     const last = settings.get('lastPlaylist');
     if (last) deck.openPlaylist(last.id, last.name, { autoplay: false }).catch((err) => showStatus(err.message));
     else showOpenDialog();
