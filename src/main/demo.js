@@ -2,8 +2,10 @@
 const id = (n) => String(n).padStart(22, '0');
 
 const song = (n, name, artist, seconds) => ({
-  uri: `spotify:track:${id(n)}`, name, artists: [{ name: artist }], duration_ms: seconds * 1000,
+  uri: `spotify:track:${id(n)}`, name, artists: [{ id: id(300 + n), name: artist }], duration_ms: seconds * 1000,
 });
+
+const GENRES = ['chiptune', 'dial-up pop'];
 
 const SONGS = [
   song(1, 'Llama Overdrive', 'The Skinnables', 214),
@@ -26,13 +28,14 @@ export function createDemoFetch() {
     { id: id(102), name: 'LAN Party', owner: { display_name: 'you' }, songs: SONGS.slice(5), readable: true },
     { id: id(103), name: "Someone Else's Mix", owner: { display_name: 'a friend' }, songs: SONGS.slice(0, 6), readable: false },
   ];
+  for (const p of playlists) p.owner.id = p.owner.display_name;
   const device = {
     id: 'demo', name: 'Demo Computer', type: 'Computer', is_active: true,
     is_restricted: false, volume_percent: 70, supports_volume: true,
   };
   const albums = [
-    { id: id(201), name: 'It Really Whips', artists: [{ name: 'The Skinnables' }], songs: SONGS.slice(0, 4) },
-    { id: id(202), name: 'Baud Rate', artists: [{ name: 'Carrier Tone' }], songs: SONGS.slice(1, 9) },
+    { id: id(201), name: 'It Really Whips', artists: SONGS[0].artists, songs: SONGS.slice(0, 4) },
+    { id: id(202), name: 'Baud Rate', artists: SONGS[1].artists, songs: SONGS.slice(1, 9) },
   ];
   const albumEntry = ({ songs, ...album }) => ({ ...album, total_tracks: songs.length });
   const playlistEntry = ({ songs, readable, ...p }) => ({ ...p, items: { total: songs.length } });
@@ -84,7 +87,19 @@ export function createDemoFetch() {
     if (albumMatch) return reply(page(albums.find((a) => a.id === albumMatch[1]).songs, url));
     const album = albums.find((a) => route === `GET /albums/${a.id}`);
     if (album) return reply(albumEntry(album));
+    if (/^GET \/artists\/\d+$/.test(route)) return reply({ genres: GENRES });
+    const target = playlists.find((p) => route === `POST /playlists/${p.id}/items`);
+    if (target) {
+      if (target.owner.id !== 'you') return fail(403, 'Forbidden');
+      target.songs = [...target.songs, ...json.uris.map((uri) => SONGS.find((t) => t.uri === uri))];
+      return reply({ snapshot_id: 'x' }, 201);
+    }
     switch (route) {
+      case 'GET /me':
+        return reply({ id: 'you' });
+      case 'POST /me/playlists':
+        playlists.unshift({ id: id(110 + playlists.length), name: json.name, owner: { id: 'you', display_name: 'you' }, songs: [], readable: true });
+        return reply(playlistEntry(playlists[0]), 201);
       case 'GET /me/playlists':
         return reply(page(playlists.map(playlistEntry), url));
       case 'GET /me/tracks':
@@ -92,13 +107,22 @@ export function createDemoFetch() {
       case 'GET /me/albums':
         return reply(page(albums.map((album) => ({ album: albumEntry(album) })), url));
       case 'GET /search': {
-        const wanted = param('q').toLowerCase();
-        const hits = (all) => all.filter((x) => `${x.name} ${x.artists?.[0].name}`.toLowerCase().includes(wanted));
-        return reply({
-          tracks: { items: hits(SONGS).slice(0, 10) },
-          albums: { items: hits(albums).map(albumEntry) },
-          playlists: { items: [null, ...hits(playlists).map(playlistEntry)] },
+        const [, field, wanted] = param('q').toLowerCase().match(/^(?:(artist|genre):)?"?(.*?)"?$/);
+        const hits = (all) => all.filter((x) => {
+          const artist = x.artists?.[0].name ?? '';
+          // Every other song has the first genre, and the rest the second.
+          if (field === 'genre') return GENRES[SONGS.indexOf(x) % 2] === wanted;
+          return (field === 'artist' ? artist : `${x.name} ${artist}`).toLowerCase().includes(wanted);
         });
+        const found = {
+          artist: () => hits(SONGS.map((s) => s.artists[0])),
+          track: () => hits(SONGS),
+          album: () => hits(albums).map(albumEntry),
+          playlist: () => [null, ...hits(playlists).map(playlistEntry)],
+        };
+        const from = Number(param('offset'));
+        return reply(Object.fromEntries(param('type').split(',')
+          .map((type) => [`${type}s`, { items: found[type]().slice(from, from + 10) }])));
       }
       case 'GET /me/player/devices':
         return reply({ devices: [device] });
@@ -109,7 +133,7 @@ export function createDemoFetch() {
           shuffle_state: s.shuffle, repeat_state: s.repeat, context: s.list.uri ? { uri: s.list.uri } : null,
         });
       case 'GET /me/player/queue':
-        return reply({ currently_playing: playingNow(), queue: s.list?.songs.slice(s.index + 1) ?? [] });
+        return reply({ currently_playing: playingNow(), queue: [...s.queue, ...(s.list?.songs.slice(s.index + 1) ?? [])] });
       case 'PUT /me/player/play':
         if (json?.context_uri) {
           const found = [...playlists, ...albums].find((p) => json.context_uri.endsWith(p.id));
@@ -149,6 +173,7 @@ export function createDemoFetch() {
 export const demoAuth = {
   loggedIn: true,
   canReadLibrary: true,
+  canEditPlaylists: true,
   getAccessToken: async () => 'demo',
   login: async () => {},
   logout() {},

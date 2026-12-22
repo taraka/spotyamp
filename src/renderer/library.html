@@ -15,19 +15,30 @@
     <button id="close" class="tb tb-close" title="Close"></button>
   </header>
   <form id="search">
-    <input id="query" placeholder="Search Spotify..." spellcheck="false" aria-label="Search Spotify">
+    <input id="query" placeholder="Search for songs and artists..." spellcheck="false" aria-label="Search Spotify">
     <button class="text">Search</button>
   </form>
-  <nav>
-    <button class="text" data-section="playlists">Playlists</button>
-    <button class="text" data-section="albums">Albums</button>
-    <button class="text" data-section="liked">Liked songs</button>
-    <button class="text" data-section="search" hidden>Results</button>
-  </nav>
-  <div class="screen"><ol id="items" class="list" tabindex="0" aria-label="Library"></ol></div>
+  <div id="browser">
+    <nav class="screen" aria-label="Sections">
+      <h2>My music</h2>
+      <button data-section="liked">Liked songs</button>
+      <button data-section="albums">Albums</button>
+      <button data-section="playlists">Playlists</button>
+      <h2>Spotify</h2>
+      <button data-section="search">Search</button>
+      <button data-section="artist" hidden></button>
+    </nav>
+    <div class="screen">
+      <div id="columns"><span></span><span></span><span></span></div>
+      <ol id="items" class="list" tabindex="0" aria-label="Library"></ol>
+      <form id="new-playlist" class="prompt" hidden><input id="new-name" placeholder="Name of the new playlist..." maxlength="100" spellcheck="false" aria-label="Name of the new playlist"></form>
+    </div>
+  </div>
   <footer>
     <button id="play" class="text" title="Play (Enter)">Play</button>
     <button id="queue" class="text" title="Play next (Q)">Queue</button>
+    <button id="radio" class="text" title="Play songs like this one (R)">Radio</button>
+    <button id="add" class="text" title="Add to a playlist (A)">Add to...</button>
     <div class="inset"><canvas id="summary"></canvas></div>
     <div id="grip" title="Drag to resize"></div>
   </footer>

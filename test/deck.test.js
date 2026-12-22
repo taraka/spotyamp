@@ -5,6 +5,8 @@ import { createDemoFetch, demoAuth } from '../src/main/demo.js';
 import { Player } from '../src/main/player.js';
 import { SpotifyClient } from '../src/main/spotify.js';
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 function setup() {
   const api = createDemoFetch();
   const client = new SpotifyClient({ auth: demoAuth, fetch: api.fetch });
@@ -140,5 +142,61 @@ test('a list opened here is not replaced by what was playing before', async (t) 
 test('search copes with nulls and labels each kind of result', async () => {
   const { client } = setup();
   const types = new Set((await client.search('a')).map((r) => r.type));
-  assert.deepEqual([...types], ['track', 'album', 'playlist']);
+  assert.deepEqual([...types], ['artist', 'track', 'album', 'playlist']);
+});
+
+test('shows what plays next: queued tracks first, then back to the list', async () => {
+  const { player, deck, api } = setup();
+  await deck.openPlaylist(api.playlistIds[0]);
+  await player.poll();
+  await wait(0);
+  const { tracks } = deck.list;
+  const next = () => deck.upcoming.slice(0, 3).map((t) => [t.title, t.queued]);
+  assert.deepEqual(next()[0], [tracks[1].title, false]);
+
+  await deck.enqueue(tracks[7]);
+  await deck.enqueue(tracks[9]);
+  const expected = [[tracks[7].title, true], [tracks[9].title, true], [tracks[1].title, false]];
+  assert.deepEqual(next(), expected, 'at once');
+  await wait(1100);
+  assert.deepEqual(next(), expected, 'and once Spotify confirms it');
+
+  await player.next();
+  await player.poll();
+  await wait(0);
+  assert.equal(deck.current, 7);
+  assert.deepEqual(next().slice(0, 2), expected.slice(1));
+});
+
+test('asks again when Spotify still reports the queue of what played before', async () => {
+  const { player, deck, api } = setup();
+  await deck.openPlaylist(api.playlistIds[0]);
+  await player.poll();
+  const { queue } = player;
+  let stale = true;
+  player.queue = async () => (stale ? [{ uri: 'old' }, { uri: 'older' }] : queue.call(player));
+  await deck.playAt(3);
+  await wait(0);
+  assert.ok(!deck.upcoming.some((t) => t.uri === 'older'));
+  stale = false;
+  await wait(1100);
+  assert.equal(deck.upcoming[0].title, deck.list.tracks[4].title);
+});
+
+test('opening an unlisted playlist after a queued track keeps the new playlist', async () => {
+  const { player, deck, api } = setup();
+  await deck.openPlaylist(api.playlistIds[0]);
+  await player.poll();
+  await deck.enqueue(deck.list.tracks[7]);
+  await player.next();
+  await player.poll(); // still settling, so nothing is followed yet
+  const { now } = Date;
+  Date.now = () => now() + 60_000;
+  try {
+    await deck.openPlaylist(api.playlistIds[2]);
+    await wait(20);
+    assert.equal(deck.list.name, "Someone Else's Mix");
+  } finally {
+    Date.now = now;
+  }
 });

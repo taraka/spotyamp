@@ -8,6 +8,7 @@ import { Deck } from './deck.js';
 import { createDemoFetch, demoAuth } from './demo.js';
 import { FLAT, FREQUENCIES, preset, PRESETS, tidy } from './equaliser.js';
 import { Player } from './player.js';
+import { buildRadio } from './radio.js';
 import { Settings } from './settings.js';
 import { Skins, skinTitle } from './skins.js';
 import { parsePlaylistId, SpotifyClient } from './spotify.js';
@@ -15,7 +16,7 @@ import { WindowManager } from './windows.js';
 
 const DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
 const SKINS_URL = 'https://skins.webamp.org';
-const SAVED_BY_PAGES = ['showRemaining', 'visualiser', 'effect', 'autoEffect'];
+const SAVED_BY_PAGES = ['showRemaining', 'visualiser', 'effect', 'autoEffect', 'showUpcoming'];
 const RENDERER_SETTINGS = [...SAVED_BY_PAGES, 'listening'];
 const MAIN_HEIGHT = 116;
 const SHADE_HEIGHT = 14;
@@ -50,6 +51,7 @@ function showOpenDialog() {
 
 const signOut = () => {
   auth.logout();
+  client.forgetUser();
   player.stopPolling();
   builtIn?.setEnabled(false);
   askToSignIn();
@@ -95,14 +97,7 @@ async function connectDevices() {
   }));
 }
 
-// ---- Skins
-
-function useSkin(name) {
-  skin = name ? skins.load(name) : null;
-  settings.set('skin', name);
-  windows.broadcast('skin', skin);
-  showStatus(`Skin: ${name ? skinTitle(name) : 'Spotyamp'}`);
-}
+// ---- Songs and artists
 
 // For menus, which have nobody to report an error to.
 const attempt = (action) => async () => {
@@ -112,6 +107,71 @@ const attempt = (action) => async () => {
     showStatus(err.message);
   }
 };
+
+async function startRadio(seed) {
+  showStatus('Tuning in...');
+  const { name, tracks, varied } = await buildRadio(client, seed);
+  windows.open('playlist');
+  await deck.openTracks(name, tracks, 0);
+  showStatus(varied ? name : `${name}: found no similar artists`);
+}
+
+function showArtist(artist) {
+  windows.open('library', { focus: true });
+  windows.send('library', 'show-artist', artist);
+}
+
+async function tracksOf(item) {
+  if (item.type === 'artist') return client.artistTracks(item);
+  if (item.type === 'album') return (await client.loadAlbum(item.id, item.name)).tracks;
+  return [item];
+}
+
+async function addTo(playlist, item) {
+  const tracks = (await tracksOf(item)).filter((t) => t.uri);
+  if (!tracks.length) throw new Error('Found no songs to add');
+  await client.addToPlaylist(playlist.id, tracks.map((t) => t.uri));
+  deck.added(playlist.id, tracks);
+  showStatus(`Added ${tracks.length === 1 ? tracks[0].title : `${tracks.length} songs`} to ${playlist.name}`);
+}
+
+async function playlistMenu(from, item) {
+  if (!auth.canEditPlaylists) return [{ label: 'Sign out and in again to change playlists', enabled: false }];
+  try {
+    const playlists = await client.listEditablePlaylists();
+    return [
+      { label: 'New playlist...', click: () => windows.send(from, 'new-playlist', item) },
+      { type: 'separator' },
+      ...playlists.map((p) => ({ label: p.name.replaceAll('&', '&&'), click: attempt(() => addTo(p, item)) })),
+    ];
+  } catch (err) {
+    return [{ label: err.message, enabled: false }];
+  }
+}
+
+async function itemMenu(from, item) {
+  const { type } = item;
+  const artist = type === 'track' ? item.artists?.[0] : null;
+  const add = { artist: 'Add songs to playlist', album: 'Add album to playlist' }[type] ?? 'Add to playlist';
+  return [
+    { label: type === 'artist' ? 'Show songs and albums' : 'Play', click: () => windows.send(from, 'open-selected') },
+    ...(type === 'track' ? [{ label: 'Play next', click: attempt(() => deck.enqueue(item)) }] : []),
+    ...(type === 'artist' || artist ? [{ label: 'Start radio', click: attempt(() => startRadio(item)) }] : []),
+    ...(artist?.id ? [{ label: `More by ${artist.name.replaceAll('&', '&&')}`, click: () => showArtist(artist) }] : []),
+    ...(type !== 'playlist' ? [{ type: 'separator' }, { label: add, submenu: await playlistMenu(from, item) }] : []),
+  ];
+}
+
+const popup = (from, template) => Menu.buildFromTemplate(template).popup({ window: windows.get(from) });
+
+// ---- Skins
+
+function useSkin(name) {
+  skin = name ? skins.load(name) : null;
+  settings.set('skin', name);
+  windows.broadcast('skin', skin);
+  showStatus(`Skin: ${name ? skinTitle(name) : 'Spotyamp'}`);
+}
 
 async function chooseSkinFile() {
   const { filePaths: [file] } = await dialog.showOpenDialog(windows.main, {
@@ -149,6 +209,7 @@ function mainMenu() {
   return [
     { label: 'Open playlist...', enabled: signedIn, click: showOpenDialog },
     { label: 'Show track in Spotify', enabled: Boolean(track?.uri), click: () => shell.openExternal(track.uri) },
+    { label: 'Start radio from this song', enabled: signedIn && Boolean(track?.artists.length), click: attempt(() => startRadio(track)) },
     { label: 'Choose where Spotify plays...', enabled: signedIn, click: showDevices },
     { type: 'separator' },
     ...[['library', 'Media library'], ['visualiser', 'Visualiser']].map(([id, label]) => ({
@@ -229,6 +290,7 @@ const handlers = {
     state: player.state,
     cursor: deck.cursor,
     list: deck.list,
+    upcoming: deck.upcoming,
     openWindows: windows.openIds,
     equaliser: tidy(settings.get('equaliser')),
     frequencies: FREQUENCIES,
@@ -291,8 +353,20 @@ const handlers = {
       const items = await client.search(query);
       return { items, next: null, total: items.length };
     }
+    if (section === 'artist') {
+      const items = await client.artistPage(query);
+      return { items, next: null, total: items.length };
+    }
     if (!auth.canReadLibrary) throw new Error('Sign out and in again to let Spotyamp read your library.');
     return section === 'albums' ? client.savedAlbums(offset) : client.likedTracks(offset);
+  },
+
+  startRadio: (_from, seed) => startRadio(seed),
+  showItemMenu: async (from, item) => popup(from, await itemMenu(from, item)),
+  showPlaylistMenu: async (from, item) => popup(from, await playlistMenu(from, item)),
+  createPlaylist: async (_from, name, item) => {
+    const title = String(name).trim().slice(0, 100);
+    if (title) await addTo(await client.createPlaylist(title), item);
   },
 
   // Playback
@@ -431,6 +505,7 @@ if (!app.requestSingleInstanceLock()) {
     deck = new Deck({ client, player });
     deck.on('status', showStatus);
     deck.on('list', (list) => windows.send('playlist', 'list', list));
+    deck.on('upcoming', (tracks) => windows.send('playlist', 'upcoming', tracks));
     deck.on('cursor', (cursor) => windows.broadcast('cursor', cursor));
 
     allowListening();

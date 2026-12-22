@@ -2,6 +2,7 @@
 const API = 'https://api.spotify.com/v1';
 const PAGE_SIZE = 50;
 const SEARCH_LIMIT = 10; // the most Spotify allows per request
+const MAX_ADDED = 100; // likewise, when adding to a playlist
 const MAX_INLINE_WAIT_S = 5;
 
 export class SpotifyError extends Error {
@@ -16,6 +17,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class SpotifyClient {
   #blockedUntil = 0;
+  #userId = null;
 
   constructor({ auth, fetch = globalThis.fetch }) {
     this.auth = auth;
@@ -24,7 +26,7 @@ export class SpotifyClient {
 
   get(path, query) { return this.request('GET', path, { query }); }
   put(path, query, body) { return this.request('PUT', path, { query, body }); }
-  post(path, query) { return this.request('POST', path, { query }); }
+  post(path, query, body) { return this.request('POST', path, { query, body }); }
 
   async request(method, path, { query, body } = {}) {
     const url = new URL(API + path);
@@ -71,19 +73,41 @@ export class SpotifyClient {
     }
   }
 
-  async #allPages(path, onProgress) {
+  async #allPages(path, { onProgress, limit = Infinity } = {}) {
     const items = [];
     for (;;) {
       const page = await this.get(path, { limit: PAGE_SIZE, offset: items.length });
       items.push(...page.items);
       onProgress?.(items.length, page.total);
-      if (!page.next || page.items.length === 0) return items;
+      if (!page.next || page.items.length === 0 || items.length >= limit) return items;
     }
   }
 
   async listPlaylists() {
     const playlists = await this.#allPages('/me/playlists');
     return playlists.filter(Boolean).map(toPlaylistEntry);
+  }
+
+  // The playlists that the user may add to.
+  async listEditablePlaylists() {
+    const [playlists] = await Promise.all([this.listPlaylists(), this.#findUserId()]);
+    return playlists.filter((p) => p.ownerId === this.#userId || p.collaborative);
+  }
+
+  async #findUserId() {
+    this.#userId ??= (await this.get('/me')).id;
+  }
+
+  forgetUser() { this.#userId = null; }
+
+  async createPlaylist(name) {
+    return toPlaylistEntry(await this.post('/me/playlists', {}, { name, public: false }));
+  }
+
+  async addToPlaylist(id, uris) {
+    for (let i = 0; i < uris.length; i += MAX_ADDED) {
+      await this.post(`/playlists/${id}/items`, {}, { uris: uris.slice(i, i + MAX_ADDED) });
+    }
   }
 
   async #libraryPage(path, offset, convert) {
@@ -104,16 +128,36 @@ export class SpotifyClient {
     return this.#libraryPage('/me/albums', offset, (entry) => toAlbumEntry(entry.album ?? entry.item));
   }
 
-  async search(q) {
-    const found = await this.get('/search', { q, type: 'track,album,playlist', limit: SEARCH_LIMIT });
+  // Everything that matches, grouped by kind.
+  search(q) { return this.find(q, 'artist,track,album,playlist'); }
+
+  async find(q, type, offset = 0) {
+    const found = await this.get('/search', { q, type, limit: SEARCH_LIMIT, offset });
     // Search results can contain nulls.
     const list = (key, convert) => (found[key]?.items ?? []).filter(Boolean).map(convert);
     return [
+      ...list('artists', ({ id, name }) => ({ type: 'artist', id, name })),
       ...list('tracks', (t) => ({ type: 'track', ...toTrack(t) })),
       ...list('albums', toAlbumEntry),
       ...list('playlists', toPlaylistEntry),
     ];
   }
+
+  // Search is the only way left to find an artist's songs. It also finds
+  // namesakes, which are left out. `pages` are of 10.
+  async #findByArtist({ id, name }, type, pages) {
+    const q = `artist:"${name.replaceAll('"', '')}"`;
+    const found = await Promise.all(Array.from({ length: pages }, (_, n) => this.find(q, type, n * SEARCH_LIMIT)));
+    return found.flat().filter((item) => !id || item.artists.some((a) => a.id === id));
+  }
+
+  artistTracks(artist, pages = 1) { return this.#findByArtist(artist, 'track', pages); }
+
+  async artistPage(artist) {
+    return (await Promise.all([this.artistTracks(artist, 3), this.#findByArtist(artist, 'album', 2)])).flat();
+  }
+
+  async artistGenres(id) { return (await this.get(`/artists/${id}`)).genres ?? []; }
 
   async loadAlbum(id, name) {
     name ??= (await this.get(`/albums/${id}`)).name;
@@ -126,11 +170,11 @@ export class SpotifyClient {
 
   // Spotify only lists the contents of playlists the user owns or collaborates
   // on. Others come back with `readable: false`, but can still be played.
-  async loadPlaylist(id, { name, onProgress } = {}) {
+  async loadPlaylist(id, { name, onProgress, limit } = {}) {
     const playlist = { id, uri: `spotify:playlist:${id}`, name, readable: true, tracks: [] };
     try {
       if (!name) playlist.name = (await this.get(`/playlists/${id}`, { fields: 'name' })).name;
-      const entries = await this.#allPages(`/playlists/${id}/items`, onProgress);
+      const entries = await this.#allPages(`/playlists/${id}/items`, { onProgress, limit });
       playlist.tracks = entries.map((entry, index) => ({
         ...toTrack(entry?.item ?? entry?.track), index,
       }));
@@ -157,6 +201,8 @@ const toPlaylistEntry = (p) => ({
   id: p.id,
   name: p.name,
   by: p.owner?.display_name ?? '',
+  ownerId: p.owner?.id ?? null,
+  collaborative: Boolean(p.collaborative),
   // Renamed from `tracks` to `items` in February 2026.
   total: (p.items ?? p.tracks)?.total ?? null,
 });
@@ -166,18 +212,23 @@ const toAlbumEntry = (a) => ({
   id: a.id,
   name: a.name,
   by: a.artists?.map((artist) => artist.name).join(', ') ?? '',
+  artists: toArtists(a.artists),
   total: a.total_tracks ?? null,
 });
 
+const toArtists = (artists) => (artists ?? []).map(({ id, name }) => ({ id, name }));
+
 export function toTrack(item) {
   // `item` is null for tracks that were removed from the catalogue.
-  if (!item) return { uri: null, title: 'Unavailable', artist: '', duration: 0 };
+  if (!item) return { uri: null, title: 'Unavailable', artist: '', artists: [], duration: 0 };
   return {
     uri: item.uri,
     // Set when Spotify swapped in an equivalent track for the user's market.
     originalUri: item.linked_from?.uri ?? null,
     title: item.name,
     artist: item.artists?.map((a) => a.name).join(', ') ?? item.show?.name ?? '',
+    artists: toArtists(item.artists),
+    compilation: item.album?.album_type === 'compilation' ? item.album.id : null,
     duration: item.duration_ms ?? 0,
   };
 }

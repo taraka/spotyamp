@@ -3,9 +3,10 @@ export class List {
   rows = [];
   selected = -1;
 
-  // `describe(row, index)` returns { name, detail, className }. Rows with
-  // `heading` set can't be selected.
-  constructor(element, { describe, onOpen, onSelect = () => {} }) {
+  // `describe(row, index)` returns { name, detail, className }, or `cells` in
+  // place of the first two. Rows with `heading` set can't be selected.
+  // `onMenu` is for right-clicks.
+  constructor(element, { describe, onOpen, onSelect = () => {}, onMenu = () => {} }) {
     this.element = element;
     this.describe = describe;
     this.onOpen = onOpen;
@@ -15,6 +16,11 @@ export class List {
       return li ? Number(li.dataset.index) : -1;
     };
     element.addEventListener('mousedown', (e) => this.select(indexOf(e), { scroll: false }));
+    element.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const row = this.rows[indexOf(e)];
+      if (row && !row.heading) onMenu(row);
+    });
     element.addEventListener('dblclick', (e) => {
       if (this.rows[indexOf(e)] && !this.rows[indexOf(e)].heading) this.open();
     });
@@ -47,9 +53,9 @@ export class List {
   }
 
   #render(row, index) {
-    const { name, detail = '', className = '' } = this.describe(row, index);
+    const { name, detail = '', className = '', cells = [name, detail] } = this.describe(row, index);
     const li = document.createElement('li');
-    for (const text of [name, detail]) {
+    for (const text of cells) {
       const span = document.createElement('span');
       span.textContent = text;
       li.append(span);

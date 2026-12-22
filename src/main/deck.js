@@ -2,6 +2,8 @@
 import { EventEmitter } from 'node:events';
 import { parsePlaylistId } from './spotify.js';
 
+const RECHECK_MS = 1000; // how long Spotify may take to update its queue
+const MAX_RECHECKS = 3;
 const MAX_URIS = 100; // how many loose tracks to hand Spotify in one go
 
 const sameTrack = (row, track) => Boolean(track && row?.uri
@@ -20,6 +22,9 @@ export class Deck extends EventEmitter {
   selected = -1;
   current = -1;
   #lastCurrent = -1;
+  #recheck = null; // timer
+  #order = ''; // the shuffle and repeat modes last seen
+  upcoming = []; // what Spotify plays next; `queued` marks tracks from our queue
   queued = []; // tracks we added to Spotify's queue and haven't heard yet
 
   constructor({ client, player }) {
@@ -57,6 +62,14 @@ export class Deck extends EventEmitter {
     await this.playAt(index);
   }
 
+  // Shows tracks that have just been added to a playlist, if it is open.
+  added(id, tracks) {
+    const { list } = this;
+    if (list?.uri !== `spotify:playlist:${id}` || !list.readable) return;
+    const start = list.tracks.length;
+    this.#show({ ...list, tracks: [...list.tracks, ...tracks.map((t, i) => ({ ...t, index: start + i }))], followed: true });
+  }
+
   async #open(load, { autoplay = true } = {}) {
     const id = ++this.#loadId;
     this.#opening = id;
@@ -86,6 +99,7 @@ export class Deck extends EventEmitter {
   clear() {
     this.#loadId++;
     this.queued = [];
+    this.#setUpcoming([]);
     this.#show(null);
   }
 
@@ -131,13 +145,19 @@ export class Deck extends EventEmitter {
     this.queued.push(track);
     this.emit('cursor', this.cursor);
     this.emit('status', `Queued: ${track.title}`);
-    if (this.list?.queue) this.#refreshUpcoming().catch(() => {});
+    // Show it at once, after any others from our queue.
+    const at = this.upcoming.filter((t) => t.queued).length;
+    this.#setUpcoming(this.upcoming.toSpliced(at, 0, track));
+    this.#refreshSoon();
   }
 
   // ---- Following playback
 
   #onState() {
-    const { track, contextUri } = this.player.state;
+    const { track, contextUri, shuffle, repeat } = this.player.state;
+    const order = `${shuffle} ${repeat}`;
+    if (order !== this.#order) this.#refreshSoon();
+    this.#order = order;
     const key = `${track?.uri} ${contextUri}`;
     if (key !== this.#seen) this.#onTrack(key);
     this.#follow(key).catch(() => { this.#context = undefined; }); // retried on the next track
@@ -157,6 +177,12 @@ export class Deck extends EventEmitter {
   // Shows what's playing when it was started elsewhere, such as in the Spotify app.
   async #follow(key) {
     const { playing, track, contextUri } = this.player.state;
+    // What we have just started counts as seen, so that going back to what played
+    // before is a change.
+    if (this.player.settling && contextUri === this.list?.uri) {
+      this.#context = contextUri;
+      this.#followed = null;
+    }
     if (!playing || !track || key === this.#followed || this.#opening || this.player.settling) return;
     this.#followed = key;
     const changed = contextUri !== this.#context;
@@ -192,11 +218,36 @@ export class Deck extends EventEmitter {
     if (this.current >= 0) this.#lastCurrent = this.current;
   }
 
-  // Lists we can't read show what's playing and what's next instead.
-  async #refreshUpcoming() {
+  #setUpcoming(tracks) {
+    const waiting = this.queued.map((t) => t.uri);
+    this.upcoming = tracks.map((track) => {
+      const i = waiting.indexOf(track.uri);
+      if (i >= 0) waiting.splice(i, 1);
+      return { ...track, queued: i >= 0 };
+    });
+    this.emit('upcoming', this.upcoming);
+  }
+
+  #refreshSoon(rechecks = 0) {
+    clearTimeout(this.#recheck);
+    this.#recheck = setTimeout(() => this.#refreshUpcoming(rechecks).catch(() => {}), RECHECK_MS);
+    this.#recheck.unref();
+  }
+
+  async #refreshUpcoming(rechecks = MAX_RECHECKS) {
     const { list } = this;
-    if (!list || list.readable || this.player.state.contextUri !== list.uri) return;
+    const { track, contextUri } = this.player.state;
+    if (!track) {
+      this.#setUpcoming([]);
+      return;
+    }
     const tracks = await this.player.queue();
-    if (this.list === list) this.#show({ ...list, tracks, followed: true });
+    if (this.player.state.track?.uri !== track.uri) return; // already out of date
+    if (sameTrack(tracks[0], track)) this.#setUpcoming(tracks.slice(1));
+    // Spotify hasn't caught up with what we have just started.
+    else if (rechecks > 0) this.#refreshSoon(rechecks - 1);
+    else this.#setUpcoming([]);
+    // Lists we can't read show what's playing and what's next instead.
+    if (list && !list.readable && contextUri === list.uri && this.list === list) this.#show({ ...list, tracks, followed: true });
   }
 }

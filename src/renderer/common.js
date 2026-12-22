@@ -54,6 +54,27 @@ export function drawText(surface, text, x, y, colour = LCD_GREEN) {
   else surface.text(text, x, y, skin?.textColour ?? colour);
 }
 
+// The form for naming a new playlist, in windows that have one.
+export function setUpNewPlaylist(done) {
+  const form = $('new-playlist');
+  let item;
+  const hide = () => { form.hidden = true; };
+  on('new-playlist', (next) => {
+    item = next;
+    form.hidden = false;
+    $('new-name').value = '';
+    $('new-name').focus();
+  });
+  $('new-name').addEventListener('blur', hide);
+  form.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hide(); done(); } });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run('createPlaylist', $('new-name').value, item);
+    hide();
+    done();
+  });
+}
+
 // ---- Skins --------------------------------------------------------------
 
 on('skin', setSkin);

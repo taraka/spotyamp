@@ -14,6 +14,8 @@ const SCOPES = [
   'user-read-private',
   'playlist-read-private',
   'playlist-read-collaborative',
+  'playlist-modify-private',
+  'playlist-modify-public',
   'user-library-read',
   'user-read-playback-state',
   'user-modify-playback-state',
@@ -43,6 +45,7 @@ export class Auth {
 
   get canStream() { return this.#granted('streaming'); }
   get canReadLibrary() { return this.#granted('user-library-read'); }
+  get canEditPlaylists() { return this.#granted('playlist-modify-private'); }
 
   async login(clientId) {
     this.#cancelLogin?.();
