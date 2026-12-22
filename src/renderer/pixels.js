@@ -25,8 +25,8 @@ const GLYPHS = {
 const FONT = Object.fromEntries(Object.entries(GLYPHS).map(([c, rows]) => [c, rows.split('/')]));
 const SUBSTITUTES = { '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '…': '...', '•': '*', Æ: 'AE', Ø: 'O', Œ: 'OE', ß: 'SS' };
 
-// A canvas addressed in player pixels but stored at screen resolution. Edges
-// are snapped to screen pixels, which keeps it crisp at any scale.
+// A canvas addressed in player pixels but drawn at screen resolution. Edges are
+// snapped to screen pixels, which keeps it crisp at any scale.
 export class Surface {
   constructor(canvas, width, height) {
     this.canvas = canvas;
@@ -37,14 +37,18 @@ export class Surface {
   resize(width, height = this.height) {
     this.width = width;
     this.height = height;
-    this.canvas.style.width = `${width}px`;
-    this.canvas.style.height = `${height}px`;
+    this.k = window.devicePixelRatio;
+    // Take up a whole number of screen pixels, or the browser would stretch the
+    // picture to fit and blur it. The extra bit makes up for its rounding down.
+    this.pixels = [width, height].map((size) => Math.ceil(size * this.k - 0.01));
+    const [w, h] = this.pixels.map((size) => `${size / this.k + 0.01}px`);
+    this.canvas.style.width = w;
+    this.canvas.style.height = h;
   }
 
   clear() {
-    this.k = window.devicePixelRatio;
-    this.canvas.width = Math.round(this.width * this.k);
-    this.canvas.height = Math.round(this.height * this.k);
+    if (this.k !== window.devicePixelRatio) this.resize(this.width);
+    [this.canvas.width, this.canvas.height] = this.pixels;
   }
 
   rect(x, y, w, h, colour) {
@@ -53,9 +57,34 @@ export class Surface {
     this.ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   }
 
+  // Like rect(), but thin lines come out equally thick wherever they are, which
+  // matters for lettering at sizes such as 150%.
+  stroke(x, y, w, h, colour) {
+    const thickness = Math.max(1, Math.round(this.k));
+    this.#fill(x, y, this.#snap(x + w - 1) + thickness, this.#snap(y + h - 1) + thickness, colour);
+  }
+
+  #snap(v) { return Math.floor(v * this.k + 0.01); }
+
+  // From a position in player pixels up to one in screen pixels.
+  #fill(x, y, right, bottom, colour) {
+    this.ctx.fillStyle = colour;
+    this.ctx.fillRect(this.#snap(x), this.#snap(y), right - this.#snap(x), bottom - this.#snap(y));
+  }
+
   bitmap(rows, x, y, colour) {
+    const lit = (dx, dy) => rows[dy]?.[dx] === '1';
     rows.forEach((row, dy) => {
-      for (const run of row.matchAll(/1+/g)) this.rect(x + run.index, y + dy, run[0].length, 1, colour);
+      for (const run of row.matchAll(/1+/g)) this.stroke(x + run.index, y + dy, run[0].length, 1, colour);
+      for (let dx = 0; dx < row.length; dx++) {
+        if (!lit(dx, dy)) continue;
+        if (lit(dx, dy + 1)) this.stroke(x + dx, y + dy, 1, 2, colour);
+        if (lit(dx + 1, dy) && lit(dx, dy + 1) && lit(dx + 1, dy + 1)) this.stroke(x + dx, y + dy, 2, 2, colour);
+        // Close the gaps that rounding can leave between diagonal neighbours.
+        const [px, py, thickness] = [x + dx, y + dy, Math.max(1, Math.round(this.k))];
+        if (lit(dx - 1, dy + 1) || lit(dx + 1, dy + 1)) this.#fill(px, py, this.#snap(px) + thickness, this.#snap(py + 1), colour);
+        if (lit(dx + 1, dy - 1) || lit(dx + 1, dy + 1)) this.#fill(px, py, this.#snap(px + 1), this.#snap(py) + thickness, colour);
+      }
     });
   }
 
@@ -71,7 +100,7 @@ export class Surface {
       this.ctx.fillStyle = colour;
       this.ctx.font = systemFont(this.k);
       this.ctx.textBaseline = 'middle';
-      this.ctx.fillText(plain, x * this.k, (y + 2.5) * this.k);
+      this.ctx.fillText(plain, Math.round(x * this.k), Math.round((y + 2.5) * this.k));
     }
   }
 }
@@ -107,16 +136,16 @@ export function drawTime(surface, ms, negative, colour) {
   const text = minutes < 100
     ? [Math.floor(minutes / 10), minutes % 10, Math.floor((seconds % 60) / 10), seconds % 10]
     : [Math.floor(minutes / 60) % 10, Math.floor((minutes % 60) / 10), minutes % 10, null];
-  if (negative) surface.rect(0, 6, 5, 1, colour);
+  if (negative) surface.stroke(0, 6, 5, 1, colour);
   [8, 20, 36, 48].forEach((x, i) => {
     if (text[i] === null) return;
     SEGMENT_RECTS.forEach(([dx, dy, w, h], segment) => {
-      if (SEGMENTS[text[i]][segment] === '1') surface.rect(x + dx, dy, w, h, colour);
+      if (SEGMENTS[text[i]][segment] === '1') surface.stroke(x + dx, dy, w, h, colour);
     });
   });
   const colon = minutes < 100 ? 32 : 18;
-  surface.rect(colon, 3, 1, 2, colour);
-  surface.rect(colon, 8, 1, 2, colour);
+  surface.stroke(colon, 3, 1, 2, colour);
+  surface.stroke(colon, 8, 1, 2, colour);
 }
 
 const ICONS = {
