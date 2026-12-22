@@ -7,13 +7,13 @@
   "main": "src/main/main.js",
   "private": true,
   "scripts": {
-    "start": "electron .",
-    "demo": "electron . --demo",
+    "start": "node scripts/castlabs.cjs start",
+    "demo": "node scripts/castlabs.cjs start --demo",
     "test": "node --test test/*.test.js",
     "dist": "electron-builder --publish never",
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never",
-    "vmp-sign": "node scripts/vmp-sign.cjs"
+    "vmp-sign": "node scripts/castlabs.cjs sign"
   },
   "build": {
     "appId": "io.github.taraka.spotyamp",
@@ -50,12 +50,13 @@
     },
     "afterPack": "scripts/after-pack.cjs",
     "afterSign": "scripts/after-sign.cjs",
+    "electronVersion": "45.5.0+wvcus",
     "electronDownload": {
       "mirror": "https://github.com/castlabs/electron-releases/releases/download/"
     }
   },
   "devDependencies": {
-    "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
+    "electron": "45.5.0",
     "electron-builder": "^26.18.0"
   }
 }
