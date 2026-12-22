@@ -22,6 +22,9 @@ npm run demo   # try it with fake data, no account needed
 npm start
 ```
 
+The first run downloads the [castlabs build of
+Electron](https://github.com/castlabs/electron-releases) from GitHub.
+
 The first start walks you through connecting your account:
 
 1. Create an app in the [Spotify dashboard](https://developer.spotify.com/dashboard) with **Web API** ticked.
@@ -53,14 +56,14 @@ may read your library.
 ## Built-in player (experimental)
 
 Plays inside Spotyamp, so the Spotify app doesn't have to be open. Spotify
-doesn't officially support this in Electron, so it may not work. It uses the
-[castlabs build of Electron](https://github.com/castlabs/electron-releases),
-which has to be signed before Spotify will serve it music:
+doesn't officially support this in Electron, so it may not work. Spotyamp's
+copy of Electron has to be signed before Spotify will serve it music:
 
 1. Install Python 3.7 or later, then `python3 -m pip install castlabs-evs`
    (on Windows, `py -3` instead of `python3`).
 2. Create a free castlabs account: `python3 -m castlabs_evs.account signup`.
-3. Run `npm run vmp-sign`. Repeat this after reinstalling `node_modules`.
+3. Run `npm run vmp-sign`. Repeat this if the `castlabs` folder is deleted or
+   Spotyamp moves to a newer Electron.
 4. Run `npm start` and tick **DEV > Built-in player (experimental)**. If you
    signed in with an earlier version, sign out and in again first.
 
