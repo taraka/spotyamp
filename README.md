@@ -77,7 +77,8 @@ npm run dist:win   # dist/*.exe, on Windows
 npm run dist:mac   # dist/*.dmg, on a Mac
 ```
 
-The *Build* GitHub Action does both and attaches the installers to the run. They
+These first install electron-builder into `installer/`, so that running the app
+doesn't need it. The *Build* GitHub Action does both and attaches the installers to the run. They
 aren't code-signed with a paid certificate, so Windows SmartScreen and macOS
 Gatekeeper will warn on first launch.
 
