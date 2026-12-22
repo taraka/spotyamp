@@ -12,7 +12,7 @@ import { parsePlaylistId, SpotifyClient } from './spotify.js';
 import { WindowManager } from './windows.js';
 
 const DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
-const SAVED_BY_PAGES = ['showRemaining', 'visualiser'];
+const SAVED_BY_PAGES = ['showRemaining', 'visualiser', 'effect', 'autoEffect'];
 const RENDERER_SETTINGS = [...SAVED_BY_PAGES, 'listening'];
 const MAIN_HEIGHT = 116;
 const SHADE_HEIGHT = 14;
@@ -251,6 +251,19 @@ const handlers = {
   toggleShuffle: () => player.setShuffle(!player.state.shuffle),
   cycleRepeat: () => player.setRepeat(
     REPEAT_ORDER[(REPEAT_ORDER.indexOf(player.state.repeat) + 1) % REPEAT_ORDER.length]),
+
+  // Visualiser
+  showEffects: (from, names, current) => {
+    const auto = settings.get('autoEffect');
+    const pick = (name) => windows.send(from, 'effect', name);
+    Menu.buildFromTemplate([
+      ...names.map((name) => ({ label: name, type: 'radio', checked: name === current, click: () => pick(name) })),
+      { type: 'separator' },
+      { label: 'Change automatically', type: 'checkbox', checked: auto, click: () => pick(auto ? current : null) },
+      { label: 'React to sound', type: 'checkbox', checked: settings.get('listening'), click: ({ checked }) => setListening(checked) },
+      { label: 'Full screen', type: 'checkbox', checked: windows.get(from).isFullScreen(), click: () => windows.toggleFullScreen(from) },
+    ]).popup({ window: windows.get(from) });
+  },
 
   // Reacting to sound
   setListening: (_from, on) => setListening(Boolean(on)),

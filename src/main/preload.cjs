@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTS = ['state', 'status', 'cursor', 'list', 'windows', 'signed-in', 'open-dialog', 'find', 'fullscreen', 'listening', 'listening-failed', 'equaliser'];
+const EVENTS = ['state', 'status', 'cursor', 'list', 'windows', 'signed-in', 'open-dialog', 'find', 'fullscreen', 'listening', 'listening-failed', 'equaliser', 'effect'];
 
 contextBridge.exposeInMainWorld('spotyamp', {
   call: (method, ...args) => ipcRenderer.invoke('call', method, args),

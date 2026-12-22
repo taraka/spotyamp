@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { EFFECTS, PARAMS, WARP, SHOW } from '../src/renderer/effects.js';
 import { Analysis } from '../src/renderer/analysis.js';
 
 const BIN_HZ = 48_000 / 2048;
@@ -42,4 +43,13 @@ test('silence is noticed, including true digital silence', () => {
   assert.deepEqual([a.bass, a.mid, a.treble, ...a.bars], new Array(22).fill(0));
   a.update(kick, BIN_HZ, 16);
   assert.equal(a.silentMs, 0);
+});
+
+test('effects are complete and only set what the shaders use', () => {
+  assert.equal(new Set(EFFECTS.map((e) => e.name)).size, EFFECTS.length);
+  for (const { name, ...params } of EFFECTS) {
+    assert.deepEqual(Object.keys(params).sort(), [...PARAMS].sort(), name);
+    assert.ok(Object.values(params).every(Number.isFinite), name);
+  }
+  for (const param of PARAMS) assert.match(WARP + SHOW, new RegExp(`uniform float [^;]*\\b${param}\\b`));
 });

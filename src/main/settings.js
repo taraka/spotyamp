@@ -3,7 +3,7 @@ import path from 'node:path';
 import { FLAT } from './equaliser.js';
 
 const DEFAULTS = {
-  clientId: '', scale: 2, alwaysOnTop: false, showRemaining: false, visualiser: 'bars', lastPlaylist: null,
+  clientId: '', scale: 2, alwaysOnTop: false, showRemaining: false, visualiser: 'bars', effect: '', autoEffect: true, lastPlaylist: null,
   windows: { playlist: { open: true } },
   preferBuiltIn: true, scope: '', listening: false, equaliser: FLAT,
 };
