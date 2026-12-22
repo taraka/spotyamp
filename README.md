@@ -1,1 +1,114 @@
-# spotyamp
+# Spotyamp
+
+A classic-style desktop player for Spotify playlists, for Windows and macOS.
+
+![Spotyamp's visualiser, player, playlist and media library](docs/screenshot.png)
+
+Spotyamp is a remote control with a retro face: it picks the playlist and drives
+playback, while the official Spotify app produces the sound (through Spotify
+Connect). If Spotify isn't running, Spotyamp starts it.
+
+## You need
+
+- Spotify **Premium** (Spotify requires it for playback control)
+- The [Spotify desktop app](https://www.spotify.com/download), signed in
+- [Node.js](https://nodejs.org) 22 or later, to run from source
+
+## Run
+
+```sh
+npm install
+npm run demo   # try it with fake data, no account needed
+npm start
+```
+
+The first start walks you through connecting your account:
+
+1. Create an app in the [Spotify dashboard](https://developer.spotify.com/dashboard) with **Web API** ticked.
+2. Set its redirect URI to `http://127.0.0.1:43857/callback`.
+3. Paste its Client ID into Spotyamp and sign in. There is no client secret to enter.
+
+## Windows
+
+- **PL**, **ML** and **VIS** on the main window open the playlist, media library
+  and visualiser. Drag a title bar to move a window and a bottom right corner to
+  resize it.
+- Windows snap to each other and to the screen edges. Dragging the main window
+  takes everything docked to it along.
+- **Media library:** your playlists, saved albums and liked songs, plus search.
+  Double-click to play. Playing a song also lines up the songs after it, up to 100.
+- **Queue:** select a song in the playlist or library and press Q. Queued songs
+  are numbered in the playlist. Spotify offers no way to take one out again.
+- **Visualiser:** click for the next effect, double-click or F for full screen.
+- **Listen** (in the visualiser's title bar, or the A key) makes the visuals react
+  to the music. It listens to everything the computer plays, not just Spotify,
+  and nothing is recorded. It needs Windows, or macOS 14.2 or later. macOS asks
+  for the *System Audio Recording* permission; when run with `npm start` that
+  applies to your terminal app, and not every terminal can ask for it, so use the
+  built app if it is refused.
+
+If you signed in with an earlier version, sign out and in again so that Spotyamp
+may read your library.
+
+## Built-in player (experimental)
+
+Plays inside Spotyamp, so the Spotify app doesn't have to be open. Spotify
+doesn't officially support this in Electron, so it may not work. It uses the
+[castlabs build of Electron](https://github.com/castlabs/electron-releases),
+which has to be signed before Spotify will serve it music:
+
+1. Install Python 3.7 or later, then `python3 -m pip install castlabs-evs`
+   (on Windows, `py -3` instead of `python3`).
+2. Create a free castlabs account: `python3 -m castlabs_evs.account signup`.
+3. Run `npm run vmp-sign`. Repeat this after reinstalling `node_modules`.
+4. Run `npm start` and tick **DEV > Built-in player (experimental)**. If you
+   signed in with an earlier version, sign out and in again first.
+
+If it fails, the reason is shown in the title display and the DEV menu, and
+Spotyamp goes back to using the Spotify app. `npm start` prints more detail.
+
+## Build installers
+
+```sh
+npm run dist:win   # dist/*.exe, on Windows
+npm run dist:mac   # dist/*.dmg, on a Mac
+```
+
+The *Build* GitHub Action does both and attaches the installers to the run. They
+aren't code-signed with a paid certificate, so Windows SmartScreen and macOS
+Gatekeeper will warn on first launch.
+
+For installers with a working built-in player, set `VMP_SIGN=1` when building, on
+a machine that is logged in to castlabs as above.
+
+## Keys
+
+| Key | Action | Key | Action |
+| --- | --- | --- | --- |
+| Z / X / C / V / B | Previous / play / pause / stop / next | L | Open playlist |
+| Left / Right | Seek 5 seconds | J | Jump to track |
+| Up / Down | Volume (or move in a list) | S / R | Shuffle / repeat |
+| Enter | Play the selected track | Q | Queue the selected track |
+| Ctrl+D | Toggle double size | | |
+
+Click the clock for remaining time and the small spectrum to change its style. More
+sizes, always-on-top and sign-out are in the menu at the top left.
+
+## Limits set by Spotify
+
+- Apps may only **list** playlists you own or collaborate on. Others still play;
+  Spotyamp then shows the upcoming queue instead of the full list.
+- Apps get no access to the audio, so the visuals are decorative unless you
+  turn on *Listen*, and there is no equaliser or balance control.
+
+## Code
+
+`src/main` holds the Electron main process: `auth.js` (PKCE sign-in),
+`spotify.js` (Web API), `player.js` (playback state and commands), `deck.js` (the
+open track list and queue), `windows.js` and `snap.js` (docking windows),
+`builtin.js` (the experimental built-in player) and `demo.js`
+(fake API, also used by the tests). `src/renderer` holds a page
+for each window. Run the
+tests with `npm test`.
+
+Not affiliated with Spotify or Winamp.

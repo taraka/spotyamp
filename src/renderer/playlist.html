@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>Playlist</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="playlist.js"></script>
+</head>
+<body>
+<section class="panel pane">
+  <header class="titlebar">
+    <span class="ridge"></span><canvas data-title="PLAYLIST"></canvas><span class="ridge"></span>
+    <button id="close" class="tb tb-close" title="Close"></button>
+  </header>
+  <div class="screen">
+    <ol id="tracks" class="list" tabindex="0" aria-label="Tracks"></ol>
+    <form id="find" hidden><input id="find-text" placeholder="Jump to track..." spellcheck="false" aria-label="Jump to track"></form>
+
+    <div id="open-dialog" class="dialog" hidden>
+      <form id="open-form">
+        <input id="open-link" placeholder="Paste a Spotify playlist link" spellcheck="false" aria-label="Playlist link">
+        <button class="text">Open</button>
+      </form>
+      <ul id="playlists"></ul>
+    </div>
+
+    <form id="setup" class="dialog" hidden>
+      <h1>Connect to Spotify</h1>
+      <p>Needs Spotify Premium and the Spotify app.</p>
+      <ol>
+        <li><button type="button" class="link" id="dashboard">Open the Spotify dashboard</button> and create an app with <b>Web API</b> ticked.</li>
+        <li>Set its redirect URI to <button type="button" class="link" id="copy-uri" title="Copy"></button></li>
+        <li>Paste its Client ID here:</li>
+      </ol>
+      <input id="client-id" spellcheck="false" maxlength="40" aria-label="Client ID">
+      <button class="text" id="sign-in">Sign in</button>
+      <p id="setup-message" role="alert"></p>
+    </form>
+  </div>
+  <footer>
+    <button id="open" class="text" title="Open playlist (L)">Open</button>
+    <button id="queue" class="text" title="Play next (Q)">Queue</button>
+    <button id="jump" class="text" title="Jump to track (J)">Jump</button>
+    <div class="inset"><canvas id="summary"></canvas></div>
+    <div id="grip" title="Drag to resize"></div>
+  </footer>
+</section>
+</body>
+</html>
